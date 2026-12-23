@@ -670,7 +670,7 @@ var VR_TABLES = {
   Sopir: ['id', 'nama', 'wa', 'alamat', 'kota', 'aplikator', 'sim', 'pin', 'status', 'catatan', 'dibuat', 'nik', 'foto_ktp', 'foto_sim', 'foto_selfie', 'alasan', 'diproses',
     'deposit', 'deposit_status', 'deposit_bukti', 'deposit_waktu', 'deposit_ket', 'rek_kembali', 'ajuan_unit', 'ajuan_status', 'ajuan_waktu', 'ajuan_alasan'],
   Armada: ['id', 'unit_id', 'pemilik_id', 'sopir_id', 'aplikator', 'sewa_pemilik', 'mode_sewa', 'fee_vt', 'libur', 'toleransi', 'mulai', 'selesai',
-    'status', 'tahap', 'kelonggaran', 'online', 'online_sejak', 'ditarik_waktu', 'alasan', 'catatan', 'dibuat', 'tarif'],
+    'status', 'tahap', 'kelonggaran', 'online', 'online_sejak', 'ditarik_waktu', 'alasan', 'catatan', 'dibuat', 'tarif', 'tagih_sampai'],
   ArmadaBayar: ['id', 'waktu', 'armada_id', 'sopir_id', 'jenis', 'jumlah', 'metode', 'bukti', 'status', 'oleh', 'ket', 'tgl', 'diproses'],
   ArmadaHarian: ['id', 'armada_id', 'sopir_id', 'tgl', 'trip', 'omzet', 'odometer', 'foto_odo', 'kwh', 'biaya_charge', 'jarak_gps', 'catatan', 'waktu'],
   ArmadaShift: ['id', 'armada_id', 'sopir_id', 'tgl', 'mulai', 'selesai', 'jarak_km'],
@@ -682,7 +682,7 @@ var VR_TEXT_COLUMNS = {
   Notif: ['id', 'waktu', 'untuk', 'ref'], Poin: ['id', 'waktu', 'hp', 'booking_id'], Saldo: ['id', 'waktu', 'pemilik_id', 'booking_id'],
   Token: ['id', 'waktu', 'member_id', 'hp', 'booking_id'],
   Pengaturan: ['kunci', 'nilai'], Model: ['id'], Perangkat: ['token', 'kunci', 'diubah'],
-  Sopir: ['id', 'wa', 'pin', 'sim', 'dibuat', 'nik', 'diproses', 'deposit_waktu', 'rek_kembali', 'ajuan_unit', 'ajuan_waktu'], Armada: ['id', 'unit_id', 'pemilik_id', 'sopir_id', 'mulai', 'selesai', 'kelonggaran', 'online_sejak', 'ditarik_waktu', 'dibuat'],
+  Sopir: ['id', 'wa', 'pin', 'sim', 'dibuat', 'nik', 'diproses', 'deposit_waktu', 'rek_kembali', 'ajuan_unit', 'ajuan_waktu'], Armada: ['id', 'unit_id', 'pemilik_id', 'sopir_id', 'mulai', 'selesai', 'kelonggaran', 'online_sejak', 'ditarik_waktu', 'dibuat', 'tagih_sampai'],
   ArmadaBayar: ['id', 'waktu', 'armada_id', 'sopir_id', 'tgl', 'diproses'], ArmadaHarian: ['id', 'armada_id', 'sopir_id', 'tgl', 'waktu'],
   ArmadaShift: ['id', 'armada_id', 'sopir_id', 'tgl', 'mulai', 'selesai'], Perawatan: ['id', 'unit_id', 'pemilik_id', 'jatuh_tempo', 'selesai', 'dibuat']
 };
@@ -1301,6 +1301,7 @@ function vrCreateLogic(store) {
     return m;
   }
   function bentrok(unitId, mulai, selesai, kecualiId, s) {
+    if (arUnitAktif(unitId)) return true; /* dipegang driver armada online: tidak bisa dipesan sampai penugasan berakhir */
     return store.all('Booking').some(function (b) {
       return String(b.unit_id) === String(unitId) && String(b.id) !== String(kecualiId || '') && mengunci(b, s) &&
         vrOverlap(mulai, selesai, vrDateKey(b.tgl_mulai), vrDateKey(b.tgl_selesai));
@@ -1644,9 +1645,13 @@ function vrCreateLogic(store) {
   }
   /* Sewa harian jatuh tempo pukul VR_JAM_BAYAR WIB: hari berjalan ikut ditagih setelah jam itu. Hari libur tidak ditagih. */
   function lewatJamBayar() { return new Date(Date.now() + 7 * 3600000).getUTCHours() >= VR_JAM_BAYAR; }
+  /* Penugasan yang sudah berakhir tetapi tagihannya belum lunas (terbaru dulu) */
+  function arSopirUtang(sid) {
+    return store.all('Armada').filter(function (a) { return String(a.sopir_id) === String(sid) && !arAktif(a) && arHitung(a).total_sisa > 0; }).pop();
+  }
   function arHari(a, today) {
     var libur = String(a.libur === undefined || a.libur === null ? '' : a.libur).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; }).map(Number);
-    var d = vrDateKey(a.mulai) || today, akhir = arAktif(a) ? (lewatJamBayar() ? vrAddDays(today, 1) : today) : (vrDateKey(a.selesai) || today), out = [], n = 0;
+    var d = vrDateKey(a.mulai) || today, akhir = arAktif(a) ? (lewatJamBayar() ? vrAddDays(today, 1) : today) : (vrDateKey(a.tagih_sampai) || vrDateKey(a.selesai) || today), out = [], n = 0;
     while (d < akhir && n++ < 900) {
       if (libur.indexOf(new Date(d + 'T00:00:00Z').getUTCDay()) < 0) out.push(d);
       d = vrAddDays(d, 1);
@@ -1869,7 +1874,7 @@ function vrCreateLogic(store) {
   function arDataSopir(d) {
     d = pastikanDeposit(d);
     var a = arSopirAktif(d.id), semua = store.all('Armada').filter(function (x) { return String(x.sopir_id) === String(d.id); });
-    var cur = a || semua[semua.length - 1] || null;
+    var cur = a || arSopirUtang(d.id) || semua[semua.length - 1] || null;
     return { app: publicApp(), deposit_min: depositSopirNom(), sopir: arSopirOut(d), armada: cur ? arOut(cur, 'sopir') : null, aktif: !!a,
       bayar: cur ? store.all('ArmadaBayar').filter(function (b) { return String(b.armada_id) === String(cur.id); }).slice(-60).reverse().map(arBayarOut) : [],
       harian: cur ? store.all('ArmadaHarian').filter(function (h) { return String(h.armada_id) === String(cur.id); }).sort(function (x, y) { return String(x.tgl) < String(y.tgl) ? 1 : -1; }).slice(0, 31).map(arHarianOut) : [],
@@ -1893,7 +1898,7 @@ function vrCreateLogic(store) {
       if (a.status === 'aktif') ringkas.aktif++;
       if (a.status === 'wajib_tarik') ringkas.wajib_tarik++;
       if (arAktif(a) && a.online) ringkas.online++;
-      if (arAktif(a)) ringkas.tunggakan_rp += a.hitung.fee.sisa;
+      ringkas.tunggakan_rp += a.hitung.fee.sisa;
       if (a.hari_ini) { ringkas.omzet_hari_ini += a.hari_ini.omzet; ringkas.trip_hari_ini += a.hari_ini.trip; }
     });
     var nm = {}; store.all('Sopir').forEach(function (d) { nm[String(d.id)] = d.nama; });
@@ -1923,7 +1928,7 @@ function vrCreateLogic(store) {
     katalog: function () {
       var s = settings(), pemilikAktif = {};
       store.all('Pemilik').forEach(function (p) { if (p.status === 'aktif') pemilikAktif[String(p.id)] = true; });
-      var buka = wilayahBuka(s), smin = num(s.saldo_min), units = store.all('Unit').filter(function (u) { return unitAktif(u) && pemilikAktif[String(u.pemilik_id)] && vrWilayahBuka(buka, u.kota) && (smin <= 0 || saldoOf(u.pemilik_id) >= smin); });
+      var buka = wilayahBuka(s), smin = num(s.saldo_min), units = store.all('Unit').filter(function (u) { return unitAktif(u) && !arUnitAktif(u.id) /* sedang disewa driver armada online */ && pemilikAktif[String(u.pemilik_id)] && vrWilayahBuka(buka, u.kota) && (smin <= 0 || saldoOf(u.pemilik_id) >= smin); });
       var jadwal = jadwalTerpakai(s), terpakai = {};
       units.forEach(function (u) { terpakai[String(u.id)] = jadwal[String(u.id)] || []; });
       return { app: publicApp(), unit: units.map(unitPublic), terpakai: terpakai, hari_ini: vrToday() };
@@ -2633,6 +2638,7 @@ function vrCreateLogic(store) {
       if (!armadaOn()) { boleh = false; alasan = 'Fitur armada online sedang ditutup.'; }
       else if (a) { boleh = false; alasan = 'Anda sedang memegang unit ' + arUnitLabel(a) + '.'; }
       else if (!sopirDepOk(d)) { boleh = false; alasan = String(d.deposit_status) === 'minta_kembali' || String(d.deposit_status) === 'dikembalikan' ? 'Deposit Anda sedang dikembalikan.' : 'Selesaikan deposit ' + rp(num(d.deposit)) + ' di aplikasi Mitra (menu Sopir) dulu.'; }
+      else if (arSopirUtang(d.id)) { boleh = false; alasan = 'Lunasi dulu sisa tagihan ' + rp(arHitung(arSopirUtang(d.id)).total_sisa) + ' dari sewa sebelumnya di aplikasi Mitra (menu Bayar), lalu tunggu diverifikasi.'; }
       else if (aj && aj.status === 'menunggu') { boleh = false; alasan = 'Pengajuan unit Anda sedang diperiksa pengelola.'; }
       var units = store.all('Unit').filter(unitBisaDiajukan).map(function (u) { var x = unitPublic(u); x.harga_driver = num(u.harga_driver); return x; });
       return { sopir: { id: String(d.id), nama: d.nama, deposit: num(d.deposit), deposit_status: String(d.deposit_status || '') }, units: units, ajuan: aj, armada: a ? arOut(a, 'sopir') : null, boleh: boleh, alasan: alasan, deposit_min: depositSopirNom(), app: publicApp() };
@@ -2644,6 +2650,8 @@ function vrCreateLogic(store) {
       if (arSopirAktif(d.id)) fail('Anda masih memegang unit armada.');
       if (!sopirDepOk(d)) fail('Bayar deposit minimal ' + rp(VR_DEPOSIT_MIN) + ' dan tunggu diverifikasi sebelum menyewa unit.');
       if (!unitBisaDiajukan(u)) fail('Unit ini tidak tersedia untuk sopir armada online.');
+      var utang = arSopirUtang(d.id);
+      if (utang) fail('Lunasi dulu sisa tagihan ' + rp(arHitung(utang).total_sisa) + ' dari sewa sebelumnya.');
       var aid = arBuatPenugasan(u, d, { fee: num(u.harga_driver), sewa: num(u.bagian_pemilik), mode: 'vt' });
       store.update('Sopir', 'id', d.id, { ajuan_unit: '', ajuan_status: '', ajuan_waktu: '', ajuan_alasan: '' });
       notify('admin', 'Sopir menyewa unit armada', d.nama + ' (' + d.id + ') memilih ' + u.merk + ' ' + u.model + ' (' + u.tnkb + ') ' + rp(num(u.harga_driver)) + '/hari.', aid);
@@ -2655,8 +2663,21 @@ function vrCreateLogic(store) {
       store.update('Sopir', 'id', d.id, { ajuan_unit: '', ajuan_status: '', ajuan_waktu: '', ajuan_alasan: '' });
       return actions.armadaKatalog(req);
     },
-    armadaBayar: function (req) {
+    /* Driver mengakhiri sendiri sewanya. Hari ini tetap ditagih bila sewa sudah mulai; unit langsung tersedia lagi. */
+    armadaSelesai: function (req) {
       var d = authSopir(req), a = arSopirAktif(d.id);
+      if (!a) fail('Anda tidak sedang menyewa unit.');
+      var today = vrToday(), lbl = arUnitLabel(a), sampai = vrDateKey(a.mulai) <= today ? vrAddDays(today, 1) : today;
+      arTutupShift(a);
+      store.update('Armada', 'id', a.id, { status: 'selesai', selesai: today, tagih_sampai: sampai, online: 'tidak', tahap: 0, alasan: 'Diakhiri sendiri oleh driver' });
+      var sisa = arHitung(byId('Armada', a.id)).total_sisa, ket = sisa > 0 ? ' Sisa tagihan ' + rp(sisa) + '.' : ' Tagihan lunas.';
+      notify('admin', 'Driver mengakhiri sewa', d.nama + ' mengakhiri sewa ' + lbl + '.' + ket, a.id);
+      notify('P:' + a.pemilik_id, 'Sewa unit selesai', d.nama + ' mengakhiri sewa ' + lbl + '. Cek pengembalian dan kondisi unit.', a.id);
+      notify('S:' + d.id, 'Sewa selesai', 'Kembalikan ' + lbl + ' ke pemilik.' + ket, a.id);
+      return actions.armadaKatalog(req);
+    },
+    armadaBayar: function (req) {
+      var d = authSopir(req), a = arSopirAktif(d.id) || arSopirUtang(d.id);
       if (!a) fail('Anda belum memegang unit armada.');
       var jenis = req.jenis === 'sewa' ? 'sewa' : 'fee';
       if (jenis === 'sewa' && a.mode_sewa !== 'manual') fail('Sewa pemilik dipotong otomatis oleh aplikasi ojol, tidak perlu dibayar di sini.');
@@ -4888,6 +4909,15 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     return '<div class="card stack"><h3>Ketentuan mitra driver armada online</h3><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li><b>Deposit minimal ' + rp(min || 500000) + '</b> wajib dibayar dan diverifikasi sebelum menyewa unit. Dikembalikan saat Anda berhenti.</li><li><b>Uang sewa dibayar tiap hari pukul 21.00 WIB</b> lewat aplikasi.</li></ul></div>';
   }
 
+  /* Driver mengakhiri sendiri sewanya (dipakai aplikasi Sewa dan Mitra) */
+  function akhiriSewa(a, auth, tombol, sukses) {
+    var sisa = a.hitung ? a.hitung.total_sisa : 0;
+    V.confirm('Akhiri sewa ' + unitNama(a) + '? Kembalikan unit ke pemilik. Sewa hari ini tetap ditagih' + (sisa > 0 ? ', dan sisa tagihan ' + rp(sisa) + ' tetap harus dibayar' : '') + '.', 'Ya, akhiri sewa').then(function (y) {
+      if (!y) return; V.busy(tombol, true);
+      V.api('armadaSelesai', auth).then(function (d) { V.toast('Sewa selesai. Unit tersedia kembali.'); sukses(d); }).catch(function (e) { V.busy(tombol, false); V.toast(e && e.message ? e.message : 'Terjadi kesalahan.', true); });
+    });
+  }
+
   /* ================= SOPIR ================= */
   function sopir(app, o) {
     o = o || {};
@@ -5038,8 +5068,8 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       if (!aktif) h += '<div class="note info"><b>Penugasan ' + (a.status === 'ditarik' ? 'dihentikan: unit ditarik pemilik' : 'berakhir') + '.</b>' + (a.alasan ? '<br>' + esc(a.alasan) : '') + (t.total_sisa > 0 ? '<br>Sisa tagihan ' + rp(t.total_sisa) + ' tetap harus dilunasi.' : '') + '</div>';
       h += '<div class="card stack"><div class="row">' + thumb(a) + '<div class="grow"><b>' + esc(unitNama(a)) + '</b><div class="xs muted">' + esc(a.unit ? a.unit.warna : '') + ' · mulai ' + esc(V.tgl(a.mulai)) + '</div></div>' + tag(a) + '</div>' +
         '<dl class="kv"><dt>Pemilik</dt><dd>' + esc(a.pemilik ? a.pemilik.nama : '-') + '</dd><dt>Aplikasi ojol</dt><dd>' + esc(a.aplikator || '-') + '</dd></dl>' +
-        (a.pemilik && a.pemilik.wa ? waBtnSm(a.pemilik.wa, 'Halo ' + a.pemilik.nama + ', saya ' + d.sopir.nama + ' sopir unit ' + unitNama(a) + '.', 'Chat pemilik') : '') + '</div>';
-      h += '<div class="card stack"><div class="row between"><h3>Tagihan</h3>' + (aktif ? '<button class="btn sm" data-t="bayar" id="to-bayar">Bayar</button>' : '') + '</div>' +
+        (a.pemilik && a.pemilik.wa ? waBtnSm(a.pemilik.wa, 'Halo ' + a.pemilik.nama + ', saya ' + d.sopir.nama + ' sopir unit ' + unitNama(a) + '.', 'Chat pemilik') : '') + (aktif ? '<button class="btn sm ghost" id="sw-akhiri">Akhiri sewa</button>' : '') + '</div>';
+      h += '<div class="card stack"><div class="row between"><h3>Tagihan</h3>' + (aktif || t.total_sisa > 0 ? '<button class="btn sm" data-t="bayar" id="to-bayar">Bayar</button>' : '') + '</div>' +
         (a.mode_sewa === 'vt' ? '<dl class="kv"><dt>Harga sewa harian</dt><dd><b>' + rp(t.tarif_fee) + '</b>/hari · belum dibayar <b class="num">' + rp(t.fee.sisa) + '</b></dd><dt>Dibayar ke</dt><dd>VT lewat aplikasi (bagian pemilik ' + rp(a.sewa_pemilik) + ' diteruskan VT)</dd>' :
         '<dl class="kv"><dt>Fee VT</dt><dd><b>' + rp(t.tarif_fee) + '</b>/hari · belum dibayar <b class="num">' + rp(t.fee.sisa) + '</b></dd>' +
         '<dt>Sewa pemilik</dt><dd>' + rp(a.sewa_pemilik) + '/hari · ' + esc(modeTxt(a)) + (manual ? ' · belum dibayar <b class="num">' + rp(t.sewa.sisa) + '</b>' : '') + '</dd>') +
@@ -5060,6 +5090,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       return h;
     }
     function bBeranda() {
+      var ak = document.getElementById('sw-akhiri'); if (ak) ak.onclick = function () { akhiriSewa(S.d.armada, S.auth, ak, function () { V.trackStop(); load(); }); };
       var tb = document.getElementById('to-bayar'); if (tb) tb.onclick = function () { S.tab = 'bayar'; render(); };
       var th = document.getElementById('to-harian'); if (th) th.onclick = function () { S.tab = 'harian'; render(); };
       var g = document.getElementById('sh-gps'); if (g) g.onclick = function () { V.trackStart(trackCfg()); setTimeout(render, 600); };
@@ -5074,9 +5105,9 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     }
     function vBayar() {
       var d = S.d, a = d.armada;
-      if (!a || !d.aktif) return '<div class="note">Tidak ada penugasan aktif. ' + (a && a.hitung.total_sisa > 0 ? 'Sisa tagihan ' + rp(a.hitung.total_sisa) + ' tetap bisa dibayar: hubungi pengelola.' : '') + '</div>' + riwayatBayar();
+      if (!a || (!d.aktif && !(a.hitung.total_sisa > 0))) return '<div class="note">Tidak ada penugasan aktif.</div>' + riwayatBayar();
       var t = a.hitung, manual = a.mode_sewa === 'manual', jenis = S.jenis === 'sewa' && manual ? 'sewa' : 'fee', c = jenis === 'fee' ? t.fee : t.sewa;
-      var rate = jenis === 'fee' ? t.tarif_fee : t.tarif_sewa, hi = jenis === 'fee' ? t.hari_ini.fee : t.hari_ini.sewa;
+      var rate = jenis === 'fee' ? t.tarif_fee : t.tarif_sewa, hi = !d.aktif ? 0 : jenis === 'fee' ? t.hari_ini.fee : t.hari_ini.sewa;
       if (!S.jml) S.jml = String(c.sisa || hi || rate);
       var jml = mdl(S.jml), BY = d.app.bayar_semua || [], pm = a.pemilik || {};
       var h = (manual ? '<div class="chips"><button class="chip" data-j="fee" aria-pressed="' + (jenis === 'fee') + '">Fee VT</button><button class="chip" data-j="sewa" aria-pressed="' + (jenis === 'sewa') + '">Sewa pemilik</button></div>' : '') +
@@ -5273,7 +5304,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
         (aktif ? '<dt>Status</dt><dd>' + (a.online ? '<b style="color:var(--g600)">Online</b>' : 'Offline') + ' · ' + lokLink(a.lokasi) + (a.online ? ' · ' + (Math.round(a.km_hari_ini * 10) / 10) + ' km' : '') + '</dd>' : '') +
         (hi ? '<dt>Hari ini</dt><dd>' + hi.trip + ' trip · ' + rp(hi.omzet) + '</dd>' : '') + (a.alasan ? '<dt>Alasan</dt><dd>' + esc(a.alasan) + '</dd>' : '') + '</dl>' + strip(t.fee.rows, (a.mode_sewa === 'vt' ? 'Sewa harian per hari' : 'Fee VT per hari')) + (manual && t.sewa ? strip(t.sewa.rows, 'Sewa per hari') : '') + LEGEND +
         '<div class="row-btn">' + (a.sopir ? waBtnSm(a.sopir.wa, 'Halo ' + a.sopir.nama + ', tagihan armada ' + unitNama(a) + ': sisa fee ' + rp(t.fee.sisa) + (manual && t.sewa ? ', sisa sewa ' + rp(t.sewa.sisa) : '') + '.', 'Sopir') : '') + (a.pemilik ? waBtnSm(a.pemilik.wa, 'Halo ' + a.pemilik.nama + ', soal unit ' + unitNama(a) + '.', 'Pemilik') : '') + '</div>' +
-        (!ro && aktif ? '<div class="row-btn"><button class="btn sm soft" data-cb="' + esc(a.id) + '">Catat bayar</button><button class="btn sm soft" data-ub="' + esc(a.id) + '">Ubah tarif</button><button class="btn sm ghost" data-kl="' + esc(a.id) + '">Kelonggaran</button><button class="btn sm warn" data-tr="' + esc(a.id) + '">Tarik</button><button class="btn sm ghost" data-ak="' + esc(a.id) + '">Akhiri</button></div>' : '') + '</div>';
+        (!ro && aktif ? '<div class="row-btn"><button class="btn sm soft" data-cb="' + esc(a.id) + '">Catat bayar</button><button class="btn sm soft" data-ub="' + esc(a.id) + '">Ubah tarif</button><button class="btn sm ghost" data-kl="' + esc(a.id) + '">Kelonggaran</button><button class="btn sm warn" data-tr="' + esc(a.id) + '">Tarik</button><button class="btn sm ghost" data-ak="' + esc(a.id) + '">Akhiri</button></div>' : !ro && t.total_sisa > 0 ? '<div class="row-btn"><button class="btn sm soft" data-cb="' + esc(a.id) + '">Catat bayar sisa tagihan</button></div>' : '') + '</div>';
     }
     function vTugas() {
       var d = S.d, F = { aktif: 'Aktif', riwayat: 'Riwayat' }, L = d.armada.filter(function (a) { var ak = a.status === 'aktif' || a.status === 'wajib_tarik'; return S.af === 'aktif' ? ak : !ak; });
@@ -5473,7 +5504,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     function vUnit() {
       var d = S.d, flag = d.unit, flagIds = {}; flag.forEach(function (u) { flagIds[u.id] = 1; });
       var cand = (o.units ? o.units() : []).filter(function (u) { return u.status === 'aktif' && !flagIds[u.id]; });
-      return (ro ? '' : '<button class="btn block" id="ms-open">' + V.ic('plus') + ' Input banyak unit armada untuk mitra</button>') + '<div class="note small">Unit <b>armada online</b> dipakai sopir ojol dan tetap bisa disewakan wisata. Centang di tiap unit menentukan apakah unit disewakan <b>untuk umum</b> dan/atau bisa dipilih <b>driver armada online</b> di aplikasi Sewa. Harga wisata kosong = tarif standar.</div><h3>Unit armada online</h3>' + (flag.length ? flag.map(function (u) {
+      return (ro ? '' : '<button class="btn block" id="ms-open">' + V.ic('plus') + ' Input banyak unit armada untuk mitra</button>') + '<div class="note small">Unit <b>armada online</b> dipakai sopir ojol dan tetap bisa disewakan wisata. Unit yang sedang dipakai driver <b>otomatis tidak tampil</b> untuk umum sampai penugasan berakhir. Centang di tiap unit menentukan apakah unit disewakan <b>untuk umum</b> dan/atau bisa dipilih <b>driver armada online</b> di aplikasi Sewa. Harga wisata kosong = tarif standar.</div><h3>Unit armada online</h3>' + (flag.length ? flag.map(function (u) {
         return '<div class="card stack"><div class="row between"><div><b>' + esc(u.merk + ' ' + u.model) + '</b> <span class="oid">' + esc(u.tnkb) + '</span><div class="xs muted">' + esc(u.pemilik_nama) + ' · ' + (u.status === 'aktif' ? (u.armada_id ? 'dipegang sopir' : 'tidak dipegang sopir') : 'menunggu verifikasi unit (setujui di Armada &gt; Menunggu)') + '</div></div>' + (ro || u.armada_id ? '' : '<button class="btn sm ghost" data-uo="' + esc(u.id) + '">Lepas</button>') + '</div>' +
           '<div class="row between wrapflex"><span class="small">Aplikasi Sewa: <b>' + (u.tersedia ? 'tampil' : 'tersembunyi') + '</b> · ' + (u.harga ? rp(u.harga) + '/hari (mitra)' : 'tarif standar') + '</span>' + (ro ? '' : '<span class="row" style="gap:6px"><button class="btn sm ghost" data-uh="' + esc(u.id) + '">Harga wisata</button><button class="btn sm ghost" data-ud="' + esc(u.id) + '">Harga driver</button></span>') + '</div>' + (ro ? '' : '<label class="row" style="gap:8px;font-size:13px"><input type="checkbox" data-cu="' + u.id + '"' + (u.tersedia ? ' checked' : '') + '> <span><b>Disewakan untuk umum</b> (aplikasi Sewa)</span></label>' +
         '<label class="row" style="gap:8px;font-size:13px"><input type="checkbox" data-cd="' + u.id + '"' + (u.sewa_driver ? ' checked' : '') + '> <span><b>Disewakan ke driver armada online</b>' + (u.harga_driver ? ' · ' + rp(u.harga_driver) + '/hari' : '') + '</span></label>') + '<div class="xs muted">Harga driver: ' + (u.harga_driver ? '<b>' + rp(u.harga_driver) + '/hari</b> (bagian pemilik ' + rp(u.bagian_pemilik) + ')' : 'belum ditetapkan, unit belum ditawarkan ke sopir') + '</div></div>'; }).join('') : '<div class="empty"><b>Belum ada unit armada online</b></div>') +
@@ -5571,7 +5602,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     }
     function view() {
       var h = '<div class="card stack"><b>' + esc(K.sopir.nama) + '</b> <span class="oid">' + esc(K.sopir.id) + '</span>' + (K.sopir.deposit ? '<div class="small">Deposit ' + rp(K.sopir.deposit) + ' · ' + esc(DEPL[K.sopir.deposit_status] || K.sopir.deposit_status || 'tanpa deposit') + '</div>' : '') + '</div>' + ketentuan(K.deposit_min);
-      if (K.armada) h += '<div class="note ok">Anda memegang unit ' + esc(unitNama(K.armada)) + '. Kelola setoran di aplikasi Vast Travel Mitra (masuk sebagai sopir).</div>';
+      if (K.armada) h += '<div class="note ok">Anda memegang unit ' + esc(unitNama(K.armada)) + '. Kelola setoran di aplikasi Vast Travel Mitra (masuk sebagai sopir).</div><button class="btn warn block" id="k-akhiri">Akhiri sewa</button>';
       else {
         if (K.ajuan && K.ajuan.status === 'menunggu') h += '<div class="note"><b>Pengajuan menunggu persetujuan</b><div class="small">' + esc(K.ajuan.unit_nama || K.ajuan.unit) + ' · ' + rp(K.ajuan.harga_driver || 0) + '/hari</div><button class="btn sm ghost" id="k-batal">Batalkan pengajuan</button></div>';
         else if (K.ajuan && K.ajuan.status === 'ditolak') h += '<div class="note warn">Pengajuan ditolak' + (K.ajuan.alasan ? ': ' + esc(K.ajuan.alasan) : '') + '. Silakan pilih unit lain.</div>';
@@ -5592,6 +5623,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
         var b = this, pin = el.querySelector('#k-pin').value.trim(); V.busy(b, true);
         V.api('loginSopir', { login: el.querySelector('#k-id').value, pin: pin }).then(function (r) { auth = { sopir_id: r.sopir_id, pin: pin }; V.lsSet('vt_sopir', auth); muat(); }).catch(function (e) { V.busy(b, false); err(e); });
       };
+      var ak = el.querySelector('#k-akhiri'); if (ak) ak.onclick = function () { akhiriSewa(K.armada, auth, ak, function (d) { K = d; view(); }); };
       var out = el.querySelector('#k-out'); if (out) out.onclick = function () { V.lsDel('vt_sopir'); auth = null; loginView(); };
       var bt = el.querySelector('#k-batal'); if (bt) bt.onclick = function () { V.busy(bt, true); V.api('armadaBatalAjuan', auth).then(function (d) { K = d; V.toast('Pengajuan dibatalkan.'); view(); }).catch(function (e) { V.busy(bt, false); err(e); }); };
       el.querySelectorAll('[data-aj]').forEach(function (b) {
