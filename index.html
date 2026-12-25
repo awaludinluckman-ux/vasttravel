@@ -611,6 +611,8 @@ div.f .hint { font-weight: 500; }
 .ar-k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 6px; vertical-align: middle; background: #cbd5d0; }
 .ar-k.lunas { background: var(--g500); } .ar-k.sebagian { background: #e0a21b; } .ar-k.belum { background: var(--red); }
 .btn.wa.sm { padding: 8px 12px; font-size: 13px; border-radius: 11px; }
+.gm-macet { margin: 10px; padding: 9px 12px; border: 0; border-radius: 3px; background: #fff; color: #444; font: 600 13px var(--f-body); box-shadow: 0 1px 4px -1px rgba(0, 0, 0, .3); cursor: pointer; }
+.gm-macet[aria-pressed="true"] { background: var(--g700); color: #fff; }
 
 </style>
 </head>
@@ -713,10 +715,10 @@ var VR_DEFAULTS = {
   poin_per_rp: '1000', poin_min_tukar: '1000', poin_maks_persen: '50',
   /* Sakelar fitur (bisa dinyalakan / dimatikan pengelola kapan saja) */
   fitur_token: 'ya', fitur_deposit_member: 'ya', fitur_push_promo: 'ya', fitur_lokasi: 'ya', fitur_banner: 'ya', fitur_rto: 'tidak', fitur_rto_kontrak: 'tidak',
-  token_paket: '[]', deposit_member: '500000', banner: '[]',
+  token_paket: '[]', deposit_member: '500000', banner: '[]', gmaps_key: '', fitur_gmaps: 'ya',
   layanan_aktif: 'lepas', fee_mitra: '10', saldo_wajib: 'ya', saldo_min: '0', deposit_motor: '300000', deposit_mobil: '1000000', tarif_km: '', fee_antar: '10', bagi_supir_antar: '60', faktor_jalan: '1.3', antar_maks_km: '150'
 };
-var VR_EMPTY_OK = ['token_paket', 'banner', 'tarif_km', 'musim_libur', 'promo_event', 'qris', 'rek_bca', 'rek_mandiri', 'rek_bri', 'rek_bni', 'rek_bsi', 'linkaja', 'dana', 'gopay', 'ovo', 'shopeepay', 'driver', 'promo', 'outlet'];
+var VR_EMPTY_OK = ['gmaps_key', 'token_paket', 'banner', 'tarif_km', 'musim_libur', 'promo_event', 'qris', 'rek_bca', 'rek_mandiri', 'rek_bri', 'rek_bni', 'rek_bsi', 'linkaja', 'dana', 'gopay', 'ovo', 'shopeepay', 'driver', 'promo', 'outlet'];
 /* Gambar QR per metode bayar (QR DANA, GoPay, dll.) diunggah pengelola: kunci "qr_<set>" */
 var VR_QR_KEYS = ['qr_rek_bca', 'qr_rek_mandiri', 'qr_rek_bri', 'qr_rek_bni', 'qr_rek_bsi', 'qr_dana', 'qr_ovo', 'qr_gopay', 'qr_linkaja', 'qr_shopeepay'];
 VR_EMPTY_OK = VR_EMPTY_OK.concat(VR_QR_KEYS);
@@ -871,6 +873,7 @@ var VR_FITUR = [
   ['armada', 'Armada online (fee manajemen)', 'Sopir ojol memakai unit listrik mitra; VT menagih fee manajemen harian, memantau tagihan, lokasi & laporan harian, serta penarikan unit bila telat setor'],
   ['rto', 'RTO: katalog & pengajuan', 'Menu Miliki Kendaraan (RTO) tampil di aplikasi Sewa & Mitra: katalog, simulasi, dan pengajuan. Belum ada uang masuk'],
   ['rto_kontrak', 'RTO: kontrak & setoran', 'Pengelola bisa membuat kontrak RTO dan menerima deposit serta setoran. Nyalakan setelah naskah kontrak diperiksa ahli hukum'],
+  ['gmaps', 'Google Maps', 'Peta live & peta rute memakai Google Maps (perlu API key di kartu Google Maps). Mati, tanpa kunci, atau bermasalah = peta gratis'],
   ['banner', 'Banner kustom', 'Banner gambar / GIF / video dari pengelola tampil di aplikasi penyewa & mitra (mati = banner bawaan)']
 ];
 /* RTO berlaku untuk semua jenis kendaraan, tidak hanya listrik */
@@ -1185,6 +1188,8 @@ function vrCreateLogic(store) {
     if (store.pushTopic) { try { store.pushTopic('vt_' + peran, txt(judul, 80), txt(isi, 300), Object.assign({ ref: String(ref || ''), untuk: 'ALL:' + peran, peran: peran, waktu: w }, data || {})); } catch (e) { /* tetap tersimpan */ } }
   }
   function cekLayanan(s, k) { if (layananAktif(s).indexOf(k) < 0) fail('Layanan ' + (VR_LAYANAN[k] ? VR_LAYANAN[k].label : k) + ' belum dibuka. Silakan pilih layanan lain.'); }
+  /* Kunci peta hanya dikirim ke layar yang menampilkan peta. Kunci Maps JavaScript memang terbaca di sisi aplikasi, jadi pengamannya: batasan situs + kuota di Google Cloud */
+  function appPeta(pakai) { var s = settings(), o = publicApp(); o.peta = { gmaps: pakai && fiturOn(s, 'gmaps') ? String(s.gmaps_key || '') : '' }; return o; }
   function publicApp() {
     var s = settings(), o = {};
     VR_PUBLIC_SETTINGS.forEach(function (k) { o[k] = s[k] || ''; });
@@ -2101,7 +2106,7 @@ function vrCreateLogic(store) {
       var buka = wilayahBuka(s), smin = num(s.saldo_min), units = store.all('Unit').filter(function (u) { return unitAktif(u) && !arUnitAktif(u.id) /* sedang disewa driver armada online */ && pemilikAktif[String(u.pemilik_id)] && vrWilayahBuka(buka, u.kota) && (smin <= 0 || saldoOf(u.pemilik_id) >= smin); });
       var jadwal = jadwalTerpakai(s), terpakai = {};
       units.forEach(function (u) { terpakai[String(u.id)] = jadwal[String(u.id)] || []; });
-      return { app: publicApp(), unit: units.map(unitPublic), terpakai: terpakai, hari_ini: vrToday() };
+      return { app: appPeta(layananAktif(s).indexOf('antar') >= 0), unit: units.map(unitPublic), terpakai: terpakai, hari_ini: vrToday() };
     },
     buatBooking: function (req) {
       var s = settings(), u = findUnit(req.unit_id);
@@ -3145,7 +3150,7 @@ function vrCreateLogic(store) {
     dataPemilik: function (req) {
       var p = authPemilik(req), id = String(p.id);
       return {
-        app: publicApp(), pemilik: pemilikOut(p),
+        app: appPeta(true), pemilik: pemilikOut(p),
         unit: store.all('Unit').filter(function (u) { return String(u.pemilik_id) === id && u.status !== 'hapus'; }).map(unitFull),
         booking: store.all('Booking').filter(function (b) {
           return String(b.pemilik_id) === id && b.status !== 'menunggu_harga' && (b.status !== 'batal' || pernahLunas(b) || b.mitra_ok === 'ya') && !kedaluwarsa(b, settings());
@@ -3545,10 +3550,11 @@ function vrCreateLogic(store) {
       var s = authAdmin(req, true), set = {}, ro = !!s.__monitor;
       seedModel();
       store.all('Booking').forEach(function (b) { if (kedaluwarsa(b, s)) batalkan(b, 'sistem', b.status === 'menunggu_bayar' ? 'Lewat batas waktu pembayaran' : 'Lewat batas waktu konfirmasi ketersediaan'); });
-      for (var k in s) if (k !== 'admin_pin' && k !== 'monitor_pin' && k !== '__monitor') set[k] = s[k];
+      set.gmaps_ada = s.gmaps_key ? '••••' + String(s.gmaps_key).slice(-4) : '';
+      for (var k in s) if (k !== 'gmaps_key' && k !== 'admin_pin' && k !== 'monitor_pin' && k !== '__monitor') set[k] = s[k];
       if (s.__monitor) set.driver = drivers(s).map(function (d) { return d.nama + '=' + d.wa + '==' + (d.tarif || ''); }).join(';');
       return {
-        app: publicApp(), pengaturan: set, driver: drivers(s).map(function (d) { var h = hargaDriver(s, d); d.harga_mitra = h.mitra; d.harga_final = h.final; return d; }),
+        app: appPeta(true), pengaturan: set, driver: drivers(s).map(function (d) { var h = hargaDriver(s, d); d.harga_mitra = h.mitra; d.harga_final = h.final; return d; }),
         chat_belum: s.__monitor ? 0 : store.all('Chat').filter(function (c) { return String(c.dari) === 'user' && !String(c.dibaca || ''); }).length,
         pemilik: store.all('Pemilik').filter(function (p) { return p.status !== 'hapus'; }).map(function (p) { var x = pemilikOut(p); x.pin = ro ? '' : String(p.pin || ''); return x; }),
         saldo: store.all('Saldo').slice(-400).map(function (x) { var o = saldoOut(x); o.pemilik_id = String(x.pemilik_id); return o; }),
@@ -3934,6 +3940,7 @@ function vrCreateLogic(store) {
       });
       if ('qris' in v && String(v.qris || '') && store.allowDataFoto) setSetting('qris', String(v.qris).slice(0, 2000000));
       if ('komisi' in v) { var c = num(v.komisi); if (c < 0 || c >= 100) fail('Komisi harus 0 sampai 99 persen.'); setSetting('komisi', c); }
+      if ('gmaps_key' in v) { var gk = String(v.gmaps_key || '').trim(); if (gk && !/^AIza[0-9A-Za-z_-]{35}$/.test(gk)) fail('API key Google Maps tidak valid. Kunci diawali AIza dan panjangnya 39 karakter.'); setSetting('gmaps_key', gk); }
       if ('admin_wa' in v) setSetting('admin_wa', vrNormWa(v.admin_wa));
       if ('monitor_pin_baru' in v && String(v.monitor_pin_baru) !== '') {
         if (String(v.monitor_pin_baru) === '-') setSetting('monitor_pin', '');
@@ -4105,6 +4112,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       if (!r || !r.ok) throw new Error((r && r.error) || 'Gagal memproses.');
       if (r.data && r.data.app && r.data.app.model) MODELS = r.data.app.model;
       if (r.data && r.data.app && r.data.app.wilayah_buka) WIL_BUKA = r.data.app.wilayah_buka;
+      if (r.data && r.data.app && r.data.app.peta) petaKunci(r.data.app.peta.gmaps);
       if (r.data && r.data.model_all) MODELS_ALL = r.data.model_all;
       return r.data;
     });
@@ -4633,7 +4641,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     return TR.watch !== null;
   }
 
-  /* ---------- Peta live (Leaflet + OpenStreetMap) ---------- */
+  /* ---------- Peta gratis: Leaflet + OpenFreeMap, cadangan OpenStreetMap ---------- */
   function leaflet() {
     if (window.L && window.L.map) return Promise.resolve(window.L);
     return new Promise(function (res, rej) {
@@ -4643,6 +4651,42 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       document.head.appendChild(j);
     });
   }
+  /* Peta dasar OpenFreeMap (vektor, tanpa kunci). HP tanpa WebGL, server gagal, atau terlalu lama -> ubin OpenStreetMap. Pin dan garis tidak ikut hilang. */
+  var OFM = { gaya: 'https://tiles.openfreemap.org/styles/liberty', janji: null, tolak: false, peta: [] };
+  function skrip(u) { return new Promise(function (res, rej) { var j = document.createElement('script'); j.src = u; j.onload = res; j.onerror = function () { j.remove(); rej(new Error('Gagal memuat ' + u)); }; document.head.appendChild(j); }); }
+  function bisaGL() {
+    try { var k = document.createElement('canvas'), o = { failIfMajorPerformanceCaveat: true }, g = k.getContext('webgl2', o) || k.getContext('webgl', o); if (!g) return false; var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return true; } catch (e) { return false; }
+  }
+  function ofmMuat() {
+    if (OFM.janji && !OFM.tolak) return OFM.janji;
+    if (OFM.tolak || !bisaGL()) { OFM.tolak = true; return Promise.reject(new Error('HP tidak mendukung peta vektor')); }
+    var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(c);
+    OFM.janji = skrip('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js').then(function () { return skrip('https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js'); })
+      .then(function () { if (!window.maplibregl || !window.L.maplibreGL) { OFM.tolak = true; throw new Error('HP tidak mendukung peta vektor'); } });
+    OFM.janji.catch(function () { OFM.janji = null; c.remove(); });
+    return OFM.janji;
+  }
+  function petaDasar(L, map) {
+    var gl = null, pindah = false, galat = 0, t, el = map.getContainer();
+    /* Peta dari halaman yang sudah ditutup dibuang supaya memori HP tidak menumpuk */
+    OFM.peta = OFM.peta.filter(function (m) { if (document.body.contains(m.getContainer())) return true; try { m.remove(); } catch (e) { /* sudah dibuang */ } return false; });
+    OFM.peta.push(map); map.on('unload', function () { pindah = true; clearTimeout(t); });
+    function osm() {
+      if (pindah) return; pindah = true; clearTimeout(t);
+      if (gl) { try { map.removeLayer(gl); } catch (e) { /* lapisan gagal */ } gl = null; }
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map); el.dataset.peta = 'osm';
+    }
+    t = setTimeout(osm, 12000);
+    ofmMuat().then(function () {
+      if (pindah) return;
+      gl = L.maplibreGL({ style: OFM.gaya, interactive: false }).addTo(map); var m = gl.getMaplibreMap();
+      m.on('load', function () { if (pindah) return; clearTimeout(t); galat = 0; el.dataset.peta = 'ofm'; });
+      /* Gangguan beruntun saat internet hidup = server bermasalah. Internet HP putus bukan alasan pindah peta. */
+      m.on('error', function () { if (navigator.onLine !== false && ++galat >= 6) osm(); });
+      m.on('data', function (e) { if (e.dataType === 'source' && e.tile && e.tile.state === 'loaded') galat = 0; });
+      m.on('webglcontextlost', function () { if (pindah || !document.body.contains(el)) return; OFM.tolak = true; osm(); });
+    }).catch(osm);
+  }
   function umurLok(t) { return t ? (Date.now() - new Date(t).getTime()) / 60000 : 1e9; }
   function lokWarna(l) { var m = umurLok(l && l.t); return m < 3 ? '#16a34a' : m < 15 ? '#d97706' : '#64748b'; }
   function lokLabel(l) {
@@ -4650,10 +4694,10 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     var m = Math.round(umurLok(l.t));
     return (m < 1 ? 'baru saja' : m < 60 ? m + ' menit lalu' : waktu(l.t)) + (l.spd ? ' · ' + Math.round(l.spd) + ' km/j' : '') + (l.bat ? ' · baterai HP ' + l.bat + '%' : '');
   }
-  function liveMap(el) {
+  function liveLeaflet(el) {
     return leaflet().then(function (L) {
-      var map = L.map(el, { zoomControl: true, attributionControl: true }).setView([-7.98, 112.63], 11);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+      var map = L.map(el, { zoomControl: true, attributionControl: true, maxZoom: 19 }).setView([-7.98, 112.63], 11);
+      petaDasar(L, map);
       var marks = {}, line = null, fitted = false;
       var api2 = {
         map: map,
@@ -4662,10 +4706,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
           items.forEach(function (it) {
             var l = it.lok; if (!l) return;
             ada[it.booking_id] = 1;
-            var u = it.unit || {}, lbl = esc(u.tnkb || it.booking_id), col = lokWarna(l);
-            var icon = L.divIcon({ className: 'vt-pin', iconSize: null, html: '<div class="pin" style="--c:' + col + '"><span>' + (u.jenis === 'motor' ? '🛵' : '🚗') + '</span><b>' + lbl + '</b></div>' });
-            var pop = '<b>' + esc((u.merk || '') + ' ' + (u.model || '')) + '</b> · ' + lbl + '<br>' + esc(it.layanan === 'armada' ? 'Armada online · sopir ' + it.nama : it.layanan === 'rto' ? 'Unit RTO · ' + it.nama : it.layanan === 'lepas' ? 'Lepas kunci · ' + it.nama : 'Driver ' + (it.driver || '-') + ' · ' + it.nama) +
-              '<br><small>' + esc(lokLabel(l)) + ' · ' + esc(l.oleh || '') + '</small><br><a href="https://www.google.com/maps?q=' + l.lat + ',' + l.lng + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
+            var icon = L.divIcon({ className: 'vt-pin', iconSize: null, html: pinHtml(it) }), pop = pinInfo(it);
             if (marks[it.booking_id]) { marks[it.booking_id].setLatLng([l.lat, l.lng]).setIcon(icon).setPopupContent(pop); }
             else marks[it.booking_id] = L.marker([l.lat, l.lng], { icon: icon }).addTo(map).bindPopup(pop);
           });
@@ -4678,14 +4719,155 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
         },
         focus: function (id) { var m = marks[id]; if (m) { map.setView(m.getLatLng(), 16); m.openPopup(); } },
         trail: function (pts) {
+          var baru = jejakBaru(this, pts);
           if (line) { map.removeLayer(line); line = null; }
-          if (pts && pts.length > 1) { line = L.polyline(pts.map(function (p) { return [p[0], p[1]]; }), { color: '#1d9bf0', weight: 4, opacity: .8 }).addTo(map); map.fitBounds(line.getBounds(), { padding: [30, 30] }); }
+          if (pts && pts.length > 1) { line = L.polyline(pts.map(function (p) { return [p[0], p[1]]; }), { color: '#1d9bf0', weight: 4, opacity: .8 }).addTo(map); if (baru) map.fitBounds(line.getBounds(), { padding: [30, 30] }); }
         },
         size: function () { map.invalidateSize(); }
       };
       return api2;
     });
   }
+  function pinHtml(it) { var u = it.unit || {}; return '<div class="pin" style="--c:' + lokWarna(it.lok) + '"><span>' + (u.jenis === 'motor' ? '🛵' : '🚗') + '</span><b>' + esc(u.tnkb || it.booking_id) + '</b></div>'; }
+  function pinInfo(it) {
+    var u = it.unit || {}, l = it.lok;
+    return '<b>' + esc((u.merk || '') + ' ' + (u.model || '')) + '</b> · ' + esc(u.tnkb || it.booking_id) + '<br>' + esc(it.layanan === 'armada' ? 'Armada online · sopir ' + it.nama : it.layanan === 'rto' ? 'Unit RTO · ' + it.nama : it.layanan === 'lepas' ? 'Lepas kunci · ' + it.nama : 'Driver ' + (it.driver || '-') + ' · ' + it.nama) +
+      '<br><small>' + esc(lokLabel(l)) + ' · ' + esc(l.oleh || '') + '</small><br><a href="https://www.google.com/maps?q=' + l.lat + ',' + l.lng + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
+  }
+  /* Peta hanya digeser ke jejak saat jejak pertama kali dibuka, supaya tidak melompat tiap 10 detik */
+  function jejakBaru(o, pts) { var k = pts && pts.length > 1 ? String(pts[0]) : '', b = k && k !== o.jk; o.jk = k; return b; }
+
+  /* ---------- Google Maps ----------
+     Dipakai bila pengelola sudah mengisi API key. Satu objek peta dipakai ulang selama aplikasi terbuka (tiap objek baru = 1 hitungan kuota).
+     Gagal dimuat / kunci ditolak / kuota habis -> otomatis pindah ke peta gratis (OpenFreeMap / OpenStreetMap). */
+  var GM = { kunci: String(lsGet('vt_peta', '') || ''), janji: null, dipakai: '', gagal: '', div: null, map: null, putus: [] };
+  function petaKunci(k) { k = String(k || ''); if (k === GM.kunci) return; GM.kunci = k; lsSet('vt_peta', k); }
+  function gmGagal(sebab) {
+    if (GM.gagal) return; GM.gagal = sebab || 'Google Maps tidak bisa dipakai.';
+    GM.putus.splice(0).forEach(function (f) { try { f(); } catch (e) { /* peta sudah ditutup */ } });
+  }
+  function gmMuat() {
+    if (!GM.kunci) return Promise.reject(new Error('Tanpa kunci'));
+    if (GM.gagal) return Promise.reject(new Error(GM.gagal));
+    if (GM.janji) return GM.janji;
+    GM.dipakai = GM.kunci;
+    window.gm_authFailure = function () { gmGagal('API key ditolak Google. Periksa kunci, batasan situs, penagihan, dan Maps JavaScript API.'); };
+    GM.janji = new Promise(function (res, rej) {
+      var t = setTimeout(function () { gmGagal('Google Maps terlalu lama dimuat.'); rej(new Error(GM.gagal)); }, 12000);
+      window.vtGmSiap = function () { clearTimeout(t); if (GM.gagal) return rej(new Error(GM.gagal)); gmKelas(); res(window.google.maps); };
+      var j = document.createElement('script'); j.async = true;
+      j.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(GM.dipakai) + '&v=weekly&loading=async&language=id&region=ID&callback=vtGmSiap';
+      j.onerror = function () { clearTimeout(t); gmGagal('Google Maps gagal dimuat. Periksa internet.'); rej(new Error(GM.gagal)); };
+      document.head.appendChild(j);
+    });
+    return GM.janji;
+  }
+  var GmPin = null;
+  function gmKelas() {
+    var G = window.google.maps;
+    GmPin = function (map, ll, klik) { this.ll = ll; this.klik = klik; this.html = ''; this.setMap(map); };
+    GmPin.prototype = new G.OverlayView();
+    GmPin.prototype.onAdd = function () { var me = this, d = this.d = document.createElement('div'); d.className = 'vt-pin'; d.style.cssText = 'position:absolute;cursor:pointer'; d.innerHTML = this.html; if (G.OverlayView.preventMapHitsFrom) G.OverlayView.preventMapHitsFrom(d); d.addEventListener('click', function () { me.klik(); }); this.getPanes().floatPane.appendChild(d); };
+    GmPin.prototype.draw = function () { if (!this.d) return; var p = this.getProjection().fromLatLngToDivPixel(new G.LatLng(this.ll.lat, this.ll.lng)); if (p) { this.d.style.left = p.x + 'px'; this.d.style.top = p.y + 'px'; } };
+    GmPin.prototype.onRemove = function () { if (this.d) { this.d.remove(); this.d = null; } };
+    GmPin.prototype.isi = function (ll, html) { this.ll = ll; this.html = html; if (this.d) { this.d.innerHTML = html; this.draw(); } };
+  }
+  /* Tempelkan peta bersama ke elemen el. bersih = fungsi penghapus isi pemakaian sebelumnya */
+  function gmPasang(el, saatGagal) {
+    return gmMuat().then(function (G) {
+      if (GM.bersih) { GM.bersih(); GM.bersih = null; }
+      if (!GM.map) {
+        GM.div = document.createElement('div'); GM.div.style.cssText = 'width:100%;height:100%'; el.innerHTML = ''; el.appendChild(GM.div);
+        GM.map = new G.Map(GM.div, { center: { lat: -7.98, lng: 112.63 }, zoom: 11, mapTypeControl: true, mapTypeControlOptions: { mapTypeIds: ['roadmap', 'hybrid'] }, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'greedy' });
+        var tr = new G.TrafficLayer(), b = document.createElement('button'), on = lsGet('vt_macet', false) === true;
+        b.type = 'button'; b.className = 'gm-macet';
+        var set = function () { tr.setMap(on ? GM.map : null); b.setAttribute('aria-pressed', String(on)); b.textContent = 'Lalu lintas'; };
+        b.onclick = function () { on = !on; lsSet('vt_macet', on); set(); }; set(); GM.map.controls[G.ControlPosition.LEFT_BOTTOM].push(b);
+        /* Kuota habis / penagihan mati tidak selalu memanggil gm_authFailure: kenali dari pesan galat di dalam peta */
+        [1500, 4000, 9000].forEach(function (ms) { setTimeout(function () { if (GM.div && GM.div.querySelector('.gm-err-container, .dismissButton')) gmGagal('Google Maps menolak permintaan: kuota habis atau penagihan belum aktif.'); }, ms); });
+      } else { el.innerHTML = ''; el.appendChild(GM.div); }
+      GM.putus.push(saatGagal);
+      return G;
+    });
+  }
+  function liveGoogle(el, saatGagal) {
+    return gmPasang(el, saatGagal).then(function (G) {
+      var map = GM.map, marks = {}, line = null, fitted = false, info = new G.InfoWindow();
+      function buka(k) { var m = marks[k]; if (!m) return; info.setContent('<div style="font:13px/1.5 system-ui;color:#0f2a1e">' + m.info + '</div>'); info.setPosition(m.ll); info.setOptions({ pixelOffset: new G.Size(0, -34) }); info.open({ map: map }); info.k = k; }
+      info.addListener('closeclick', function () { info.k = ''; });
+      function muat(B, maks) { map.fitBounds(B, 40); G.event.addListenerOnce(map, 'idle', function () { if (map.getZoom() > maks) map.setZoom(maks); }); }
+      GM.bersih = function () { info.close(); Object.keys(marks).forEach(function (k) { marks[k].setMap(null); }); if (line) line.setMap(null); };
+      var o = {
+        jenis: 'google',
+        set: function (items) {
+          var ada = {};
+          items.forEach(function (it) {
+            if (!it.lok) return; var k = it.booking_id, ll = { lat: Number(it.lok.lat), lng: Number(it.lok.lng) }; ada[k] = 1;
+            if (!marks[k]) marks[k] = new GmPin(map, ll, function () { buka(k); });
+            marks[k].isi(ll, pinHtml(it)); marks[k].info = pinInfo(it); if (info.k === k) buka(k);
+          });
+          Object.keys(marks).forEach(function (k) { if (!ada[k]) { if (info.k === k) { info.close(); info.k = ''; } marks[k].setMap(null); delete marks[k]; } });
+          if (!fitted && Object.keys(marks).length) { fitted = true; o.fit(); }
+        },
+        fit: function () { var K = Object.keys(marks); if (K.length === 1) { map.setCenter(marks[K[0]].ll); map.setZoom(15); } else if (K.length) { var B = new G.LatLngBounds(); K.forEach(function (k) { B.extend(marks[k].ll); }); muat(B, 15); } },
+        focus: function (k) { if (marks[k]) { map.setCenter(marks[k].ll); map.setZoom(16); buka(k); } },
+        trail: function (pts) {
+          var baru = jejakBaru(o, pts); if (line) { line.setMap(null); line = null; } if (!pts || pts.length < 2) return;
+          var P = pts.map(function (p) { return { lat: p[0], lng: p[1] }; }); line = new G.Polyline({ path: P, map: map, strokeColor: '#1d9bf0', strokeWeight: 4, strokeOpacity: .85 });
+          if (baru) { var B = new G.LatLngBounds(); P.forEach(function (p) { B.extend(p); }); muat(B, 17); }
+        },
+        size: function () { }
+      };
+      return o;
+    });
+  }
+  /* Peta live: Google Maps bila tersedia, selain itu OpenFreeMap / OpenStreetMap. Data terakhir digambar ulang bila harus pindah peta */
+  function liveMap(el) {
+    var inti = null, akhir = {}, pakai = {
+      set: function (x) { akhir.set = x; if (inti) inti.set(x); }, trail: function (x) { akhir.trail = x; if (inti) inti.trail(x); },
+      fit: function () { if (inti) inti.fit(); }, focus: function (x) { if (inti) inti.focus(x); }, size: function () { if (inti) inti.size(); }, jenis: function () { return inti ? inti.jenis || 'osm' : ''; }
+    };
+    function osm() { inti = null; el.innerHTML = ''; return liveLeaflet(el).then(function (m) { inti = m; if (akhir.set) m.set(akhir.set); if (akhir.trail) m.trail(akhir.trail); return pakai; }); }
+    return liveGoogle(el, function () { if (document.body.contains(el)) osm().catch(function () { el.innerHTML = '<div class="empty"><b>Peta tidak tersedia</b>Periksa koneksi internet.</div>'; }); })
+      .then(function (m) { if (!GM.gagal) inti = m; return pakai; }, osm);
+  }
+  /* Peta rute (Minta Antar): titik bisa diketuk & digeser. o: { pusat:[lat,lng], zoom, klik(lat,lng), geser(i,lat,lng), pindah(pusat,zoom) } */
+  function rutePeta(el, o) {
+    var inti = null, akhir = null, pakai = { gambar: function (T, pusat) { akhir = [T, pusat]; if (inti) inti(T, pusat); } };
+    function osm() {
+      return leaflet().then(function (L) {
+        el.innerHTML = ''; var marks = [], garis = null, map = L.map(el, { zoomControl: true, maxZoom: 19 }).setView(o.pusat, o.zoom);
+        petaDasar(L, map);
+        map.on('click', function (e) { o.klik(e.latlng.lat, e.latlng.lng); }); map.on('moveend', function () { var c = map.getCenter(); o.pindah([c.lat, c.lng], map.getZoom()); });
+        inti = function (T, pusat) {
+          marks.forEach(function (m) { map.removeLayer(m); }); marks = []; if (garis) { map.removeLayer(garis); garis = null; }
+          var pts = T.map(function (t) {
+            var m = L.marker([t.lat, t.lng], { draggable: true, icon: L.divIcon({ className: 'vt-pin', iconSize: null, html: '<div class="antpin" style="--c:' + t.warna + '"><span>' + t.teks + '</span></div>' }) }).addTo(map);
+            m.on('dragend', function () { var ll = m.getLatLng(); o.geser(t.i, ll.lat, ll.lng); }); marks.push(m); return [t.lat, t.lng];
+          });
+          if (pts.length > 1) garis = L.polyline(pts, { color: '#16a34a', weight: 4, opacity: .8, dashArray: '8 6' }).addTo(map);
+          if (pusat !== false && pts.length) { if (pts.length === 1) map.setView(pts[0], 15); else map.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 15 }); }
+        };
+        if (akhir) inti(akhir[0], akhir[1]); setTimeout(function () { map.invalidateSize(); }, 350); return pakai;
+      });
+    }
+    return gmPasang(el, function () { inti = null; if (document.body.contains(el)) osm().catch(function () { }); }).then(function (G) {
+      if (GM.gagal) return pakai; var map = GM.map, marks = [], garis = null; map.setCenter({ lat: o.pusat[0], lng: o.pusat[1] }); map.setZoom(o.zoom);
+      var D = [map.addListener('click', function (e) { o.klik(e.latLng.lat(), e.latLng.lng()); }), map.addListener('idle', function () { var c = map.getCenter(); o.pindah([c.lat(), c.lng()], map.getZoom()); })];
+      function hapus() { marks.forEach(function (m) { m.setMap(null); }); marks = []; if (garis) { garis.setMap(null); garis = null; } }
+      GM.bersih = function () { hapus(); D.forEach(function (d) { d.remove(); }); };
+      inti = function (T, pusat) {
+        hapus(); var B = new G.LatLngBounds(), P = T.map(function (t) {
+          var p = { lat: t.lat, lng: t.lng }, m = new G.Marker({ position: p, map: map, draggable: true, label: { text: t.teks, color: '#fff', fontWeight: '800' }, icon: { path: 'M0 0C-3-8-12-12-12-21A12 12 0 1 1 12-21C12-12 3-8 0 0Z', fillColor: t.warna, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, labelOrigin: new G.Point(0, -21) } });
+          m.addListener('dragend', function (e) { o.geser(t.i, e.latLng.lat(), e.latLng.lng()); }); marks.push(m); B.extend(p); return p;
+        });
+        if (P.length > 1) garis = new G.Polyline({ path: P, map: map, strokeColor: '#16a34a', strokeWeight: 4, strokeOpacity: .85 });
+        if (pusat !== false && P.length) { if (P.length === 1) { map.setCenter(P[0]); map.setZoom(15); } else map.fitBounds(B, 36); }
+      };
+      if (akhir) inti(akhir[0], akhir[1]); return pakai;
+    }, osm);
+  }
+  function petaStatus() { return { ada: !!GM.kunci, gagal: GM.gagal, dimuat: !!GM.janji }; }
 
   /* Galeri foto layar penuh: geser antar foto (maks 5), cubit / ketuk 2x untuk zoom, geser saat diperbesar. */
   function zoomGallery(fotos, start) {
@@ -5048,6 +5230,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     ['Foto KTP, SIM & swafoto', 'Hanya dilihat pengelola untuk verifikasi. Setelah member diverifikasi, foto dokumen dihapus dari server; yang tersimpan hanya status verifikasi dan tanggalnya.'],
     ['Pembagian data', 'Untuk pesanan yang disetujui, mitra menerima nama, nomor WhatsApp, jadwal dan lokasi serah terima penyewa, serta foto serah terima, karena perjanjian sewa terjadi langsung antara penyewa dan mitra. Penyewa menerima nama, nomor WhatsApp, dan rekening/QRIS mitra untuk membayar dan berkoordinasi. Kami tidak menjual data pribadi. Data dapat diberikan kepada aparat bila diwajibkan peraturan perundang-undangan.'],
     ['Penyimpanan & keamanan', 'Data disimpan di server berpengaman dengan akses terbatas (PIN per akun). Data pemesanan disimpan selama diperlukan untuk pembukuan dan kewajiban pajak; data akun yang dihapus dikosongkan dari data pribadinya.'],
+    ['Peta', 'Peta ditampilkan memakai OpenFreeMap, OpenStreetMap, atau Google Maps (bila Google Maps dipakai, tunduk pada Persyaratan Layanan Google Maps dan Kebijakan Privasi Google). Saat peta dibuka, penyedia peta menerima data teknis seperti alamat IP dan area yang dilihat.'],
     ['Hak Anda', 'Anda berhak mengakses, memperbaiki, menarik persetujuan, dan meminta penghapusan data pribadi Anda dengan menghubungi pengelola melalui chat di aplikasi atau WhatsApp. Permintaan diproses paling lambat 3x24 jam kerja.'],
     ['Peran platform', 'PT Alekatama Karya Persada bukan pemilik, penyewa, maupun pihak yang menyewakan kendaraan. Perjanjian sewa terjadi langsung antara penyewa dan mitra pemilik unit, dan penyewa membayar langsung ke rekening/QRIS mitra. Kami menyediakan aplikasi, verifikasi member, persetujuan pesanan, pencatatan serah terima, dan mediasi bila terjadi perselisihan, tanpa menanggung kewajiban para pihak dalam perjanjian sewa.'],
     ['Program RTO (sewa beli)', 'Berbeda dari sewa biasa, kendaraan pada program RTO adalah milik pengelola Vast Travel sampai seluruh kewajiban pembeli lunas, dan perjanjiannya terjadi langsung antara pembeli dan pengelola. Untuk program ini kami juga mengumpulkan pekerjaan, penghasilan, riwayat setoran, serta foto kondisi dan odometer unit. Data tersebut dipakai untuk menilai pengajuan dan menjalankan kontrak, dan hanya dilihat pengelola. Untuk driver online, lokasi unit dibagikan selama shift. Ketentuan setiap pembeli tertulis di kontrak yang disetujui di aplikasi.'],
@@ -5202,7 +5385,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   window.VR = { DEMO: DEMO, CFG: CFG, api: api, rp: rp, esc: esc, wa: wa, tgl: tgl, waktu: waktu, sameMonth: sameMonth, sapaan: sapaan,
     unitNama: unitNama, judulBooking: judulBooking, isTrip: isTrip, isAntar: isAntar, km: km, ruteUrl: ruteUrl, buatPdf: buatPdf, simpanPdf: simpanPdf, rekapOpen: rekapOpen, tglPdf: tglPdf, privasiOpen: privasiOpen, setujuHtml: setujuHtml, perjanjianSewa: perjanjianSewa, perjanjianOpen: perjanjianOpen, baSheet: baSheet, baView: baView, PRIVASI: PRIVASI, pickList: pickList, pilihWilayah: pilihWilayah, wilBtn: wilBtn, setWilayahBuka: function (l) { WIL_BUKA = l || []; }, setWilayahUnit: function (l) { WIL_UNIT = l || []; }, leaflet: leaflet, statusLabel: statusLabel, stClass: stClass, pill: pill, jadwal: jadwal, detailTrip: detailTrip, kvTrip: kvTrip, MSG: MSG,
     cached: cached, loadFast: loadFast, uiBusy: uiBusy, clearCached: clearCached,
-    trackStart: trackStart, trackStop: trackStop, trackOn: trackOn, liveMap: liveMap, lokLabel: lokLabel, lokWarna: lokWarna,
+    trackStart: trackStart, trackStop: trackStop, trackOn: trackOn, liveMap: liveMap, rutePeta: rutePeta, petaStatus: petaStatus, lokLabel: lokLabel, lokWarna: lokWarna,
     vehicleSvg: vehicleSvg, unitImg: unitImg, models: models, modelOf: modelOf, modelFoto: modelFoto, brands: brands, modelImg: modelImg, imgUrl: imgUrl, warnaHex: warnaHex, fotoList: fotoList, pickPhotos: pickPhotos, scenery: scenery,
     LOGO: LOGO, LOGO_LIGHT: LOGO_LIGHT, brand: brand, ic: ic, toast: toast, sheet: sheet, closeSheet: closeSheet, confirm: confirmBox, copy: copyText,
     lsGet: lsGet, lsSet: lsSet, lsDel: lsDel, demoBanner: demoBanner, bindDemoReset: bindDemoReset, busy: busy, waBtn: waBtn,
@@ -7131,6 +7314,13 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       '<div class="xs muted">Hanya unit di wilayah ini yang tampil ke penyewa dan bisa menerima order. Mitra dari seluruh Indonesia tetap bisa mendaftar dan menambah unit lebih dulu. Pilih per kabupaten / kota, atau seluruh provinsi sekaligus.</div><div id="wl-list" class="wilchips"></div></div>' +
       '<div class="card stack"><h3>Operasional</h3>' + f('nama_app', 'Nama aplikasi') + f('admin_wa', 'WhatsApp admin', 'menerima booking', 'tel') + f('driver', 'Daftar driver', 'Nama=nomorWA=PIN=Tarif;... (PIN untuk mode Driver di aplikasi Mitra; Tarif/hari diisi driver sendiri dari aplikasi, boleh dikosongkan)', 'area') +
       '<label class="f">PIN pengelola baru <span class="hint">kosongkan bila tidak diganti</span><input id="np" type="password" inputmode="numeric" maxlength="8"></label></div>' +
+      '<div class="card stack" id="gm-card"><div class="row between"><h3>' + V.ic('pin') + ' Google Maps</h3><span class="tag ' + (s.gmaps_ada ? '' : 'wait') + '">' + (s.gmaps_ada ? 'Terpasang ' + esc(s.gmaps_ada) : 'Opsional') + '</span></div>' +
+      '<div class="xs muted">Dipakai di Peta Live Pengelola, Monitor, web admin, Mitra, dan peta rute Minta Antar. Opsional: tanpa kunci, atau bila Google menolak, peta otomatis memakai peta gratis OpenFreeMap dengan cadangan OpenStreetMap.</div>' +
+      '<label class="f">API key <span class="hint">' + (s.gmaps_ada ? 'isi hanya bila ingin mengganti' : 'diawali AIza') + '</span><input id="gm-key" type="password" autocomplete="off" spellcheck="false"></label>' +
+      '<div class="row-btn"><button type="button" class="btn sm" id="gm-go">Simpan & uji</button>' + (s.gmaps_ada ? '<button type="button" class="btn sm warn" id="gm-hapus">Hapus kunci</button>' : '') + '</div><div id="gm-uji"></div>' +
+      '<details class="small"><summary><b>Cara membuat & mengamankan kunci</b></summary><ol style="padding-left:18px;margin:6px 0"><li>Buka console.cloud.google.com, buat proyek, aktifkan penagihan.</li><li>Aktifkan <b>Maps JavaScript API</b>, lalu buat API key.</li><li>Batasi kunci: jenis <b>Situs web</b>, isi alamat berikut:' +
+      ['https://appassets.androidplatform.net/*', V.CFG.URL_WEB ? new URL(V.CFG.URL_WEB).origin + '/*' : ''].concat(/^https:/.test(location.protocol) && !/androidplatform/.test(location.hostname) ? [location.origin + '/*'] : []).filter(function (x, i, L) { return x && L.indexOf(x) === i; }).map(function (x) { return '<div class="row between" style="gap:6px"><code style="overflow-wrap:anywhere">' + esc(x) + '</code><button type="button" class="btn sm ghost" data-cp="' + esc(x) + '">Salin</button></div>'; }).join('') +
+      '</li><li>Batasi API kunci ini hanya ke <b>Maps JavaScript API</b>.</li><li>Di Kuota, batasi <b>Map loads per day</b> sekitar 300 supaya tetap di jatah gratis.</li></ol></details></div>' +
       '<div class="card stack"><h3>Admin ke-2 (Monitor)</h3><div class="xs muted">Akun monitor hanya bisa melihat booking, armada, pengguna & peta live. Tidak bisa verifikasi, menyetujui, mengubah harga, atau pengaturan. Masuk lewat aplikasi <b>Vast Travel Monitor</b> atau versi web.</div>' +
       '<div class="row between"><span>Status</span><b>' + (S.d.monitor_aktif ? 'Aktif' : 'Belum diaktifkan') + '</b></div>' +
       '<label class="f">PIN monitor baru <span class="hint">4-8 angka, berbeda dari PIN pengelola. Isi "-" untuk menonaktifkan</span><input id="mp" inputmode="numeric" maxlength="8"></label></div>' +
@@ -7170,6 +7360,22 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     document.getElementById('tp-add').onclick = function () { tpForm(-1); };
     document.getElementById('bn-add').onclick = function () { if (bnList().length >= 12) return V.toast('Maksimal 12 banner.', true); bnForm(-1); };
     document.getElementById('tk-kor').onclick = tkKoreksi;
+    function gmSimpan(b, key) {
+      V.busy(b, true); var st = V.petaStatus();
+      V.api('adminPengaturan', { pin: S.pin, nilai: { gmaps_key: key } }).then(function () { return V.api('adminData', { pin: S.pin }); }).then(function (d) {
+        S.d = d; V.busy(b, false); V.toast(key ? 'API key tersimpan.' : 'API key dihapus. Peta memakai peta gratis.');
+        if (st.dimuat) return setTimeout(function () { location.reload(); }, 900); /* skrip Google hanya bisa dimuat sekali per sesi */
+        renderAtur(); if (key) gmUji();
+      }).catch(function (e) { V.busy(b, false); V.toast(e.message, true); });
+    }
+    function gmUji() {
+      var u = document.getElementById('gm-uji'); u.innerHTML = '<div id="gm-ket" class="small muted" style="margin-bottom:6px">Menguji kunci...</div><div class="livemap" id="gm-map" style="height:220px;min-height:0"></div>';
+      u.scrollIntoView({ block: 'center' });
+      V.liveMap(document.getElementById('gm-map')).then(function () { setTimeout(function () { var k = document.getElementById('gm-ket'), g = V.petaStatus().gagal; if (k) { k.className = 'note small' + (g ? ' warn' : ''); k.textContent = g ? g + ' Sementara memakai peta gratis.' : 'Google Maps aktif dan siap dipakai.'; } }, 5000); })
+        .catch(function (e) { var k = document.getElementById('gm-ket'); if (k) k.textContent = V.petaStatus().gagal || e.message; });
+    }
+    document.getElementById('gm-go').onclick = function () { var k = document.getElementById('gm-key').value.trim(); if (!k) return S.d.pengaturan.gmaps_ada ? gmUji() : V.toast('Isi API key dulu.', true); gmSimpan(this, k); };
+    var gmh = document.getElementById('gm-hapus'); if (gmh) gmh.onclick = function () { V.confirm('Hapus API key Google Maps? Peta kembali memakai peta gratis.', 'Hapus').then(function (y) { if (y) gmSimpan(gmh, ''); }); };
     var WL = (S.d.app.wilayah_buka || []).slice();
     function wlDraw() {
       var el = document.getElementById('wl-list'); if (!el) return;
