@@ -517,6 +517,8 @@ body.ro .adm { display: none !important; }
 .anttik input[name=q] { padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; font: 600 14px var(--f-body); background: var(--card); color: var(--ink); }
 .anttik input[name=q]:focus { outline: none; border-color: var(--g500); }
 .antmap .leaflet-container, .antmap.leaflet-container { font: inherit; }
+body .leaflet-container .leaflet-control-attribution { font: 400 9.5px/1.5 var(--f-body); margin: 0; padding: 0 10px 0 5px; white-space: nowrap; background: rgba(255, 255, 255, .72); color: #4b5a53; border-top-left-radius: 8px; }
+body .leaflet-container .leaflet-control-attribution a { color: #2f6b52; }
 /* Pemilih gulir atas-bawah (pengganti dropdown & pilihan centang) */
 .pkbtn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: 600 14.5px var(--f-body); text-align: left; cursor: pointer; }
 .pkbtn .pkv { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4668,6 +4670,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   }
   function petaDasar(L, map) {
     var gl = null, pindah = false, galat = 0, t, el = map.getContainer();
+    if (map.attributionControl) map.attributionControl.setPrefix(false); /* sumber peta tetap tampil, cukup satu baris */
     /* Peta dari halaman yang sudah ditutup dibuang supaya memori HP tidak menumpuk */
     OFM.peta = OFM.peta.filter(function (m) { if (document.body.contains(m.getContainer())) return true; try { m.remove(); } catch (e) { /* sudah dibuang */ } return false; });
     OFM.peta.push(map); map.on('unload', function () { pindah = true; clearTimeout(t); });
