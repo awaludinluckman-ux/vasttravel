@@ -674,7 +674,17 @@ var VR_TABLES = {
   ArmadaBayar: ['id', 'waktu', 'armada_id', 'sopir_id', 'jenis', 'jumlah', 'metode', 'bukti', 'status', 'oleh', 'ket', 'tgl', 'diproses'],
   ArmadaHarian: ['id', 'armada_id', 'sopir_id', 'tgl', 'trip', 'omzet', 'odometer', 'foto_odo', 'kwh', 'biaya_charge', 'jarak_gps', 'catatan', 'waktu'],
   ArmadaShift: ['id', 'armada_id', 'sopir_id', 'tgl', 'mulai', 'selesai', 'jarak_km'],
-  Perawatan: ['id', 'unit_id', 'pemilik_id', 'jenis', 'jatuh_tempo', 'ket', 'status', 'notif', 'selesai', 'biaya', 'dibuat']
+  Perawatan: ['id', 'unit_id', 'pemilik_id', 'jenis', 'jatuh_tempo', 'ket', 'status', 'notif', 'selesai', 'biaya', 'dibuat'],
+  /* RTO (sewa beli): unit milik Vast Travel, terpisah dari unit sewa harian. Syarat dikunci per kontrak. */
+  RtoProduk: ['id', 'jenis', 'energi', 'merk', 'model', 'tahun', 'warna', 'foto', 'info', 'harga', 'tampil_harga', 'harian', 'bulanan', 'tenor', 'deposit', 'deposit_sifat', 'harga_akhir', 'libur', 'toleransi',
+    'cek_hari', 'termasuk', 'tanggungan', 'syarat', 'untuk', 'status', 'urut', 'dibuat'],
+  RtoUnit: ['id', 'produk_id', 'tnkb', 'rangka', 'warna', 'tahun', 'harga_beli', 'tgl_beli', 'bpkb', 'catatan', 'status', 'dibuat'],
+  RtoAjuan: ['id', 'waktu', 'produk_id', 'peran', 'akun_id', 'nama', 'wa', 'kota', 'bayar', 'pekerjaan', 'penghasilan', 'catatan', 'status', 'alasan', 'diproses'],
+  RtoKontrak: ['id', 'ajuan_id', 'produk_id', 'unit_id', 'peran', 'akun_id', 'nama', 'wa', 'kendaraan', 'bayar', 'setoran', 'tenor', 'jumlah', 'deposit', 'deposit_sifat', 'deposit_status', 'harga_akhir', 'harga_beli', 'libur',
+    'toleransi', 'cek_hari', 'termasuk', 'tanggungan', 'ketentuan', 'ketentuan_berhenti', 'status', 'setuju_waktu', 'setuju_nama', 'mulai', 'selesai', 'alasan', 'kembali', 'jeda', 'tahap', 'ingat', 'ingat_cek',
+    'online', 'balik_nama', 'dibuat'],
+  RtoBayar: ['id', 'waktu', 'kontrak_id', 'jenis', 'jumlah', 'metode', 'bukti', 'status', 'oleh', 'ket', 'tgl', 'diproses'],
+  RtoCek: ['id', 'waktu', 'kontrak_id', 'tgl', 'odometer', 'foto', 'kondisi', 'catatan', 'status', 'balasan']
 };
 var VR_TEXT_COLUMNS = {
   Pemilik: ['id', 'wa', 'pin', 'dibuat'], Member: ['id', 'wa', 'pin', 'dibuat'], Unit: ['id', 'pemilik_id', 'tnkb', 'tahun', 'diubah'],
@@ -684,7 +694,10 @@ var VR_TEXT_COLUMNS = {
   Pengaturan: ['kunci', 'nilai'], Model: ['id'], Perangkat: ['token', 'kunci', 'diubah'],
   Sopir: ['id', 'wa', 'pin', 'sim', 'dibuat', 'nik', 'diproses', 'deposit_waktu', 'rek_kembali', 'ajuan_unit', 'ajuan_waktu'], Armada: ['id', 'unit_id', 'pemilik_id', 'sopir_id', 'mulai', 'selesai', 'kelonggaran', 'online_sejak', 'ditarik_waktu', 'dibuat', 'tagih_sampai'],
   ArmadaBayar: ['id', 'waktu', 'armada_id', 'sopir_id', 'tgl', 'diproses'], ArmadaHarian: ['id', 'armada_id', 'sopir_id', 'tgl', 'waktu'],
-  ArmadaShift: ['id', 'armada_id', 'sopir_id', 'tgl', 'mulai', 'selesai'], Perawatan: ['id', 'unit_id', 'pemilik_id', 'jatuh_tempo', 'selesai', 'dibuat']
+  ArmadaShift: ['id', 'armada_id', 'sopir_id', 'tgl', 'mulai', 'selesai'], Perawatan: ['id', 'unit_id', 'pemilik_id', 'jatuh_tempo', 'selesai', 'dibuat'],
+  RtoProduk: ['id', 'tahun', 'libur', 'dibuat'], RtoUnit: ['id', 'produk_id', 'tnkb', 'rangka', 'tahun', 'tgl_beli', 'dibuat'], RtoAjuan: ['id', 'waktu', 'produk_id', 'akun_id', 'wa', 'diproses'],
+  RtoKontrak: ['id', 'ajuan_id', 'produk_id', 'unit_id', 'akun_id', 'wa', 'libur', 'setuju_waktu', 'mulai', 'selesai', 'jeda', 'ingat', 'ingat_cek', 'balik_nama', 'dibuat'],
+  RtoBayar: ['id', 'waktu', 'kontrak_id', 'tgl', 'diproses'], RtoCek: ['id', 'waktu', 'kontrak_id', 'tgl']
 };
 var VR_DEFAULTS = {
   nama_app: 'Vast Travel', app_versi: '', admin_wa: '6281234567890', admin_pin: '0000', monitor_pin: '', qris: '',
@@ -699,7 +712,7 @@ var VR_DEFAULTS = {
   promo: 'Sewa Mobil Listrik Lebih Hemat!=Kumpulkan poin tiap transaksi;Antar Jemput Bandara=Harga sesuai rute;Tour Wisata Malang Raya=Tanya harga paket',
   poin_per_rp: '1000', poin_min_tukar: '1000', poin_maks_persen: '50',
   /* Sakelar fitur (bisa dinyalakan / dimatikan pengelola kapan saja) */
-  fitur_token: 'ya', fitur_deposit_member: 'ya', fitur_push_promo: 'ya', fitur_lokasi: 'ya', fitur_banner: 'ya',
+  fitur_token: 'ya', fitur_deposit_member: 'ya', fitur_push_promo: 'ya', fitur_lokasi: 'ya', fitur_banner: 'ya', fitur_rto: 'tidak', fitur_rto_kontrak: 'tidak',
   token_paket: '[]', deposit_member: '500000', banner: '[]',
   layanan_aktif: 'lepas', fee_mitra: '10', saldo_wajib: 'ya', saldo_min: '0', deposit_motor: '300000', deposit_mobil: '1000000', tarif_km: '', fee_antar: '10', bagi_supir_antar: '60', faktor_jalan: '1.3', antar_maks_km: '150'
 };
@@ -856,8 +869,45 @@ var VR_FITUR = [
   ['push_promo', 'Push notifikasi promo & event', 'Kirim notifikasi promo & event wisata ke HP penyewa / mitra; ketuk notifikasi langsung membuka promonya'],
   ['lokasi', 'Pilih unit sesuai lokasi', 'Penyewa memilih lokasi; hanya unit dari kota tersebut yang tampil (awal: Semua lokasi)'],
   ['armada', 'Armada online (fee manajemen)', 'Sopir ojol memakai unit listrik mitra; VT menagih fee manajemen harian, memantau tagihan, lokasi & laporan harian, serta penarikan unit bila telat setor'],
+  ['rto', 'RTO: katalog & pengajuan', 'Menu Miliki Kendaraan (RTO) tampil di aplikasi Sewa & Mitra: katalog, simulasi, dan pengajuan. Belum ada uang masuk'],
+  ['rto_kontrak', 'RTO: kontrak & setoran', 'Pengelola bisa membuat kontrak RTO dan menerima deposit serta setoran. Nyalakan setelah naskah kontrak diperiksa ahli hukum'],
   ['banner', 'Banner kustom', 'Banner gambar / GIF / video dari pengelola tampil di aplikasi penyewa & mitra (mati = banner bawaan)']
 ];
+/* RTO berlaku untuk semua jenis kendaraan, tidak hanya listrik */
+var VR_RTO_JENIS = { motor: 'Motor', mobil5: 'Mobil 5 kursi', mobil7: 'Mobil 7 kursi', mobil9: 'Mobil 8+ kursi', niaga: 'Mobil niaga / pikap', roda3: 'Kendaraan roda 3', bus: 'Bus / mikrobus', truk: 'Truk', lain: 'Lainnya' };
+var VR_RTO_ENERGI = { listrik: 'Listrik', hybrid: 'Hybrid', bensin: 'Bensin', solar: 'Solar' };
+var VR_RTO_DEPOSIT = { kontrak: 'Ketentuan pengembalian mengikuti kontrak', kembali: 'Dikembalikan setelah lunas', potong: 'Memotong setoran terakhir', muka: 'Uang muka, di luar setoran dan tidak dikembalikan' };
+function vrAddMonths(key, n) {
+  var p = String(key).split('-').map(Number), m = p[1] - 1 + n, y = p[0] + Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+  var akhir = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(p[2], akhir))).toISOString().slice(0, 10);
+}
+function vrRtoLibur(v) {
+  var o = []; String(v === undefined || v === null ? '' : v).split(',').forEach(function (x) { x = x.trim(); if (/^[0-6]$/.test(x) && o.indexOf(Number(x)) < 0) o.push(Number(x)); });
+  return o.length < 7 ? o.sort() : [];
+}
+/* Jumlah tagihan selama tenor: bulanan = jumlah bulan; harian = hari tagih rata-rata (hari libur setoran tidak dihitung) */
+function vrRtoJumlah(bayar, tenor, libur) { tenor = Number(tenor) || 0; return bayar === 'bulanan' ? tenor : Math.round(tenor * 365.25 / 12 * (7 - vrRtoLibur(libur).length) / 7); }
+function vrSelisihHari(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
+function vrRtoTagih(tgl, libur) { return libur.indexOf(new Date(tgl + 'T00:00:00Z').getUTCDay()) < 0; }
+/* Tanggal tagihan ke-i (mulai 0). Harian: hari serah terima = tagihan pertama. Bulanan: jatuh tempo pertama 1 bulan setelah serah terima */
+function vrRtoTanggal(k, i) {
+  if (k.bayar === 'bulanan') return vrAddMonths(k.mulai, i + 1);
+  var L = vrRtoLibur(k.libur), w = 7 - L.length, d = vrAddDays(k.mulai, Math.floor(i / w) * 7), r = i % w;
+  for (;;) { if (vrRtoTagih(d, L)) { if (!r) return d; r--; } d = vrAddDays(d, 1); }
+}
+/* Banyak tagihan yang sudah jatuh tempo sebelum tanggal batas (eksklusif). Tanpa perulangan panjang supaya aman untuk tenor bertahun-tahun */
+function vrRtoJatuhTempo(k, batas) {
+  if (k.bayar === 'bulanan') {
+    var a = k.mulai.split('-').map(Number), b = batas.split('-').map(Number), n = Math.max(0, (b[0] - a[0]) * 12 + b[1] - a[1] - 2);
+    while (vrAddMonths(k.mulai, n + 1) < batas) n++;
+    return n;
+  }
+  var h = vrSelisihHari(k.mulai, batas); if (h <= 0) return 0;
+  var L = vrRtoLibur(k.libur), p = Math.floor(h / 7), c = p * (7 - L.length), d = vrAddDays(k.mulai, p * 7);
+  while (d < batas) { if (vrRtoTagih(d, L)) c++; d = vrAddDays(d, 1); }
+  return c;
+}
 var VR_JENIS_TOKEN = ['motor', 'mobil5', 'mobil7', 'mobil9', 'niaga'];
 /* ---------- Minta Antar: tarif per km per kategori kendaraan ---------- */
 var VR_TARIF_KM = {
@@ -1864,18 +1914,138 @@ function vrCreateLogic(store) {
     });
   }
   /* Evaluasi berkala tanpa cron: paling sering tiap 5 menit, dipicu denyut/notifikasi aplikasi mana pun */
+  /* ================= RTO (sewa beli) ================= */
+  function rtoHidup(k) { return ['setuju', 'deposit', 'siap', 'aktif', 'lunas'].indexOf(k.status) >= 0; }
+  function rtoProduk(id) { var p = byId('RtoProduk', id); return p && p.status !== 'hapus' ? p : null; }
+  function rtoStok(pid) { return store.all('RtoUnit').filter(function (u) { return String(u.produk_id) === String(pid) && u.status === 'tersedia'; }).length; }
+  function rtoProdukOut(p, admin) {
+    var h = num(p.harian), b = num(p.bulanan), hrg = num(p.harga), o = { id: String(p.id), jenis: p.jenis, jenis_label: VR_RTO_JENIS[p.jenis] || VR_RTO_JENIS.lain, energi: String(p.energi || ''), energi_label: VR_RTO_ENERGI[p.energi] || '', merk: p.merk, model: p.model,
+      tahun: String(p.tahun || ''), warna: String(p.warna || ''), foto: String(p.foto || ''), info: String(p.info || ''), harga: admin || String(p.tampil_harga) !== 'tidak' ? hrg : 0, harian: h, bulanan: b, tenor: num(p.tenor), deposit: num(p.deposit),
+      deposit_sifat: VR_RTO_DEPOSIT[p.deposit_sifat] ? p.deposit_sifat : 'kontrak', harga_akhir: num(p.harga_akhir), libur: vrRtoLibur(p.libur).join(','), toleransi: num(p.toleransi) || 3, cek_hari: num(p.cek_hari), termasuk: String(p.termasuk || ''),
+      tanggungan: String(p.tanggungan || ''), syarat: String(p.syarat || ''), untuk: p.untuk || 'semua', stok: rtoStok(p.id), siap: num(p.tenor) > 0 && (h > 0 || b > 0) };
+    if (admin) { o.status = p.status; o.tampil_harga = String(p.tampil_harga) !== 'tidak'; o.urut = num(p.urut); }
+    return o;
+  }
+  function rtoKatalogOut() {
+    var s = settings(), on = fiturOn(s, 'rto');
+    return { aktif: on, kontrak: fiturOn(s, 'rto_kontrak'), hari_ini: vrToday(), admin_wa: vrNormWa(s.admin_wa), produk: on ? store.all('RtoProduk').filter(function (p) { return p.status === 'tampil'; }).map(function (p) { return rtoProdukOut(p); })
+      .sort(function (a, b) { return Number(b.siap) - Number(a.siap); }) : [] };
+  }
+  /* Total pembayaran per kontrak dihitung sekali jalan (setoran harian 5 tahun = ribuan baris) */
+  function rtoPeta() {
+    var m = {};
+    store.all('RtoBayar').forEach(function (b) {
+      var x = m[b.kontrak_id] = m[b.kontrak_id] || { setoran: 0, akhir: 0, deposit: 0, tunggu: { setoran: 0, akhir: 0, deposit: 0 }, n: 0 };
+      if (b.status === 'ok') x[b.jenis] += num(b.jumlah); else if (b.status === 'menunggu') { x.tunggu[b.jenis] += num(b.jumlah); x.n++; }
+    });
+    return m;
+  }
+  function rtoHitung(k, peta) {
+    var x = (peta || rtoPeta())[k.id] || { setoran: 0, akhir: 0, deposit: 0, tunggu: { setoran: 0, akhir: 0, deposit: 0 }, n: 0 };
+    var st = num(k.setoran), N = num(k.jumlah), total = st * N, potong = k.deposit_sifat === 'potong' ? num(k.deposit) : 0, wajib = Math.max(0, total - potong);
+    var today = vrToday(), jalan = !!k.mulai && ['aktif', 'lunas', 'milik', 'dihentikan'].indexOf(k.status) >= 0, lewat = lewatJamBayar();
+    var batas = k.status === 'dihentikan' ? vrAddDays(vrDateKey(k.selesai) || today, 1) : lewat ? vrAddDays(today, 1) : today;
+    var n = jalan ? Math.min(N, vrRtoJatuhTempo(k, batas)) : 0, due = Math.min(n * st, wajib), bayar = x.setoran, tunggak = Math.max(0, due - bayar), sisa = Math.max(0, wajib - bayar), ke = Math.floor(bayar / st) || 0;
+    var o = { total: total, wajib: wajib, dibayar: bayar, sisa: sisa, tunggak: tunggak, telat: 0, jumlah: N, tagihan_ke: n, lunas_ke: Math.min(N, ke), persen: wajib ? Math.min(100, Math.floor(bayar / wajib * 1000) / 10) : 100,
+      akhir_sisa: Math.max(0, num(k.harga_akhir) - x.akhir), deposit_masuk: x.deposit, tunggu: x.tunggu, tunggu_n: x.n, berikut: '', perkiraan_lunas: '', cek_berikut: '', cek_telat: false, tinjau: false };
+    if (tunggak > 0) o.telat = Math.max(1, vrSelisihHari(vrRtoTanggal(k, ke), today) + (lewat ? 1 : 0));
+    if (jalan && sisa > 0) { o.berikut = vrRtoTanggal(k, Math.max(n, ke)); o.perkiraan_lunas = vrRtoTanggal(k, Math.max(0, Math.ceil(wajib / st) - 1)); }
+    if (k.status === 'aktif' && num(k.cek_hari) > 0) {
+      var akhir = ''; store.all('RtoCek').forEach(function (c) { if (String(c.kontrak_id) === String(k.id) && c.status !== 'tolak' && String(c.tgl) > akhir) akhir = String(c.tgl); });
+      o.cek_berikut = vrAddDays(akhir || k.mulai, num(k.cek_hari)); o.cek_telat = o.cek_berikut <= today;
+    }
+    o.tinjau = k.status === 'aktif' && o.telat >= (num(k.toleransi) || 3) && !(String(k.jeda || '') >= today);
+    return o;
+  }
+  function rtoKontrakOut(k, peta, admin) {
+    var u = byId('RtoUnit', k.unit_id), p = byId('RtoProduk', k.produk_id), o = { id: String(k.id), ajuan_id: String(k.ajuan_id), peran: k.peran, akun_id: String(k.akun_id), nama: k.nama, wa: vrNormWa(k.wa), kendaraan: k.kendaraan, foto: p ? String(p.foto || '') : '',
+      unit: u ? { id: String(u.id), tnkb: String(u.tnkb || ''), warna: String(u.warna || ''), tahun: String(u.tahun || '') } : null, bayar: k.bayar, setoran: num(k.setoran), tenor: num(k.tenor), deposit: num(k.deposit), deposit_sifat: k.deposit_sifat, deposit_status: String(k.deposit_status || ''),
+      harga_akhir: num(k.harga_akhir), libur: String(k.libur || ''), toleransi: num(k.toleransi) || 3, cek_hari: num(k.cek_hari), termasuk: String(k.termasuk || ''), tanggungan: String(k.tanggungan || ''), ketentuan: String(k.ketentuan || ''), ketentuan_berhenti: String(k.ketentuan_berhenti || ''),
+      status: k.status, setuju_waktu: String(k.setuju_waktu || ''), setuju_nama: String(k.setuju_nama || ''), mulai: String(k.mulai || ''), selesai: String(k.selesai || ''), alasan: String(k.alasan || ''), kembali: num(k.kembali), jeda: String(k.jeda || ''), online: yes(k.online),
+      balik_nama: String(k.balik_nama || ''), dibuat: String(k.dibuat), hitung: rtoHitung(k, peta) };
+    if (admin === 'penuh') { o.harga_beli = num(k.harga_beli); var h = o.hitung, muka = k.deposit_sifat === 'kembali' ? 0 : h.deposit_masuk;
+      o.masuk = h.dibayar + muka + num(k.harga_akhir) - h.akhir_sisa; o.margin_rencana = h.total + (k.deposit_sifat === 'muka' ? num(k.deposit) : 0) + num(k.harga_akhir) - num(k.harga_beli); }
+    return o;
+  }
+  function rtoAjuanOut(a) {
+    var p = byId('RtoProduk', a.produk_id);
+    return { id: String(a.id), waktu: String(a.waktu), produk_id: String(a.produk_id), kendaraan: p ? p.merk + ' ' + p.model : '-', foto: p ? String(p.foto || '') : '', peran: a.peran, akun_id: String(a.akun_id), nama: a.nama, wa: vrNormWa(a.wa), kota: a.kota, bayar: a.bayar,
+      pekerjaan: a.pekerjaan, penghasilan: num(a.penghasilan), catatan: a.catatan, status: a.status, alasan: String(a.alasan || '') };
+  }
+  function rtoBayarOut(b) { return { id: String(b.id), waktu: String(b.waktu), kontrak_id: String(b.kontrak_id), jenis: b.jenis, jumlah: num(b.jumlah), metode: String(b.metode || ''), bukti: String(b.bukti || ''), status: b.status, oleh: String(b.oleh || ''), ket: String(b.ket || ''), tgl: String(b.tgl || '') }; }
+  function rtoCekOut(c) { return { id: String(c.id), waktu: String(c.waktu), kontrak_id: String(c.kontrak_id), tgl: String(c.tgl), odometer: num(c.odometer), foto: String(c.foto || '').split('|').filter(Boolean), kondisi: String(c.kondisi || ''), catatan: String(c.catatan || ''), status: c.status, balasan: String(c.balasan || '') }; }
+  /* Pembeli RTO: customer = member (aplikasi Sewa), mitra = driver online (akun sopir) */
+  function rtoAuth(req, wajibAktif) {
+    if (req.peran === 'mitra') { var d = authSopir(req); return { peran: 'mitra', id: String(d.id), nama: d.nama, wa: vrNormWa(d.wa), kota: d.kota }; }
+    var m = wajibAktif ? authMember(req) : authMemberStatus(req); return { peran: 'customer', id: String(m.id), nama: m.nama, wa: vrNormWa(m.wa), kota: vrWilayah(m.kota) };
+  }
+  function rtoMilik(x, o) { return x.peran === o.peran && String(x.akun_id) === o.id; }
+  function rtoKontrakSaya(req) {
+    var o = rtoAuth(req), k = byId('RtoKontrak', req.kontrak_id);
+    if (!k || !rtoMilik(k, o)) fail('Kontrak RTO tidak ditemukan.');
+    return k;
+  }
+  function rtoSayaOut(req) {
+    var o = rtoAuth(req), peta = rtoPeta(), K = store.all('RtoKontrak').filter(function (k) { return rtoMilik(k, o) && k.status !== 'batal'; }), ids = K.map(function (k) { return String(k.id); });
+    function milik(b) { return ids.indexOf(String(b.kontrak_id)) >= 0; }
+    return { app: publicApp(), hari_ini: vrToday(), peran: o.peran, nama: o.nama, ajuan: store.all('RtoAjuan').filter(function (a) { return rtoMilik(a, o); }).slice(-10).reverse().map(rtoAjuanOut), kontrak: K.reverse().map(function (k) { return rtoKontrakOut(k, peta); }),
+      bayar: store.all('RtoBayar').filter(milik).slice(-60).reverse().map(rtoBayarOut), cek: store.all('RtoCek').filter(milik).slice(-20).reverse().map(rtoCekOut) };
+  }
+  function rtoKabari(k, judul, isi) { notify(k.peran === 'mitra' ? 'S:' + k.akun_id : 'H:' + vrNormWa(k.wa), judul, isi, 'rto:' + k.id); }
+  function rtoLabel(k) { var u = byId('RtoUnit', k.unit_id); return k.kendaraan + (u && u.tnkb ? ' (' + u.tnkb + ')' : ''); }
+  function rtoOnline(sid) { return store.all('RtoKontrak').filter(function (k) { return k.peran === 'mitra' && k.status === 'aktif' && yes(k.online) && (!sid || String(k.akun_id) === String(sid)); }); }
+  function rtoCekLunas(k) {
+    k = byId('RtoKontrak', k.id); if (k.status !== 'aktif') return;
+    var h = rtoHitung(k); if (h.sisa > 0) return;
+    if (h.akhir_sisa > 0) { rtoKabari(k, 'Setoran RTO selesai', 'Semua setoran ' + rtoLabel(k) + ' lunas. Tinggal harga beli akhir ' + rp(h.akhir_sisa) + '.'); return; }
+    store.update('RtoKontrak', 'id', k.id, { status: 'lunas', selesai: vrToday(), tahap: 0, online: 'tidak' });
+    rtoKabari(k, 'RTO lunas', 'Selamat! ' + rtoLabel(k) + ' sudah lunas. Pengelola memproses BPKB dan balik nama.');
+    notify('admin', 'Kontrak RTO lunas', k.nama + ' melunasi ' + rtoLabel(k) + '. Proses BPKB dan balik nama.', 'rto:' + k.id);
+  }
+  function rtoSetelahBayar(k) {
+    k = byId('RtoKontrak', k.id);
+    if (k.status === 'deposit' && rtoHitung(k).deposit_masuk >= num(k.deposit)) {
+      store.update('RtoKontrak', 'id', k.id, { status: 'siap', deposit_status: k.deposit_sifat === 'kembali' ? 'ditahan' : 'dihitung' });
+      rtoKabari(k, 'Deposit RTO lunas', 'Pengelola akan mengatur jadwal serah terima ' + rtoLabel(k) + '.');
+    } else rtoCekLunas(k);
+  }
+  /* Pengingat: H-3 (bulanan), telat, perlu ditinjau, cek unit. Penarikan TIDAK otomatis: selalu diputuskan pengelola */
+  function rtoTinjau() {
+    var today = vrToday(), peta = null;
+    store.all('RtoKontrak').forEach(function (k) {
+      if (k.status !== 'aktif') return; peta = peta || rtoPeta();
+      var h = rtoHitung(k, peta), lama = Math.round(num(k.tahap)), st = h.tinjau ? 2 : h.telat ? 1 : 0, patch = {}, lbl = rtoLabel(k);
+      if (st !== lama) patch.tahap = st;
+      if (k.bayar === 'bulanan' && h.berikut && !h.telat && vrSelisihHari(today, h.berikut) <= 3 && String(k.ingat) !== h.berikut) { patch.ingat = h.berikut; rtoKabari(k, 'Setoran RTO segera jatuh tempo', lbl + ': ' + rp(num(k.setoran)) + ' jatuh tempo ' + h.berikut + ' pukul 21.00 WIB.'); }
+      if (h.cek_telat && String(k.ingat_cek) !== h.cek_berikut) { patch.ingat_cek = h.cek_berikut; rtoKabari(k, 'Waktunya cek unit RTO', 'Kirim foto kondisi dan odometer ' + lbl + ' lewat aplikasi.'); }
+      if (Object.keys(patch).length) store.update('RtoKontrak', 'id', k.id, patch);
+      if (st > lama) {
+        rtoKabari(k, 'Setoran RTO terlambat ' + h.telat + ' hari', lbl + ': belum dibayar ' + rp(h.tunggak) + '. Segera bayar lewat aplikasi atau hubungi pengelola.');
+        if (st === 2) notify('admin', 'Kontrak RTO perlu ditinjau', k.nama + ' telat ' + h.telat + ' hari untuk ' + lbl + ', tunggakan ' + rp(h.tunggak) + '.', 'rto:' + k.id);
+      }
+    });
+  }
+  function rtoAksiJumlah() {
+    var n = 0, peta = rtoPeta();
+    store.all('RtoAjuan').forEach(function (a) { if (a.status === 'baru') n++; });
+    store.all('RtoBayar').forEach(function (b) { if (b.status === 'menunggu') n++; });
+    store.all('RtoCek').forEach(function (c) { if (c.status === 'menunggu') n++; });
+    store.all('RtoKontrak').forEach(function (k) { if (k.status === 'siap' || k.status === 'lunas' || (k.status === 'aktif' && rtoHitung(k, peta).tinjau)) n++; });
+    return n;
+  }
   function arTinjauBerkala() {
-    if (!store.liveGet || !store.livePut || !store.all('Armada').length && !store.all('Perawatan').length) return;
+    if (!store.liveGet || !store.livePut || !store.all('Armada').length && !store.all('Perawatan').length && !store.all('RtoKontrak').length) return;
     var k = store.liveGet('AR:tinjau');
     if (k && Date.now() - Number(k) < 300000) return;
     store.livePut('AR:tinjau', Date.now());
-    arTinjau();
+    arTinjau(); rtoTinjau();
   }
   function arDataSopir(d) {
     d = pastikanDeposit(d);
     var a = arSopirAktif(d.id), semua = store.all('Armada').filter(function (x) { return String(x.sopir_id) === String(d.id); });
     var cur = a || arSopirUtang(d.id) || semua[semua.length - 1] || null;
-    return { app: publicApp(), deposit_min: depositSopirNom(), sopir: arSopirOut(d), armada: cur ? arOut(cur, 'sopir') : null, aktif: !!a,
+    var rtoK = store.all('RtoKontrak').filter(function (k) { return k.peran === 'mitra' && String(k.akun_id) === String(d.id) && k.status !== 'batal'; });
+    return { app: publicApp(), deposit_min: depositSopirNom(), rto: { aktif: fiturOn(settings(), 'rto') || rtoK.length > 0, kontrak: rtoK.length, online: rtoOnline(d.id).length > 0 }, sopir: arSopirOut(d), armada: cur ? arOut(cur, 'sopir') : null, aktif: !!a,
       bayar: cur ? store.all('ArmadaBayar').filter(function (b) { return String(b.armada_id) === String(cur.id); }).slice(-60).reverse().map(arBayarOut) : [],
       harian: cur ? store.all('ArmadaHarian').filter(function (h) { return String(h.armada_id) === String(cur.id); }).sort(function (x, y) { return String(x.tgl) < String(y.tgl) ? 1 : -1; }).slice(0, 31).map(arHarianOut) : [],
       rawat: cur ? store.all('Perawatan').filter(function (r) { return String(r.unit_id) === String(cur.unit_id) && r.status === 'buka'; }).map(arRawatOut) : [], hari_ini: vrToday() };
@@ -2224,6 +2394,7 @@ function vrCreateLogic(store) {
       store.all('Token').filter(function (t) { return String(t.member_id) === String(m.id) && t.status === 'menunggu'; })
         .forEach(function (t) { store.update('Token', 'id', t.id, { status: 'batal', ket: String(t.ket || '') + ' (dibatalkan: member nonaktif)' }); });
       VR_JENIS_TOKEN.forEach(function (j) { var n = tokenSaldo(m.id, j); if (n > 0) store.insert('Token', { id: rid('T', 8), waktu: nowIso(), member_id: String(m.id), hp: wa, jenis: j, delta: -n, harga: 0, total: 0, status: 'ok', booking_id: '', ket: 'Sisa token dikembalikan (member nonaktif)', metode: '', bukti: '', oleh: 'perental', tipe: 'kembali' }); });
+      if (store.all('RtoKontrak').some(function (k) { return k.peran === 'customer' && String(k.akun_id) === String(m.id) && rtoHidup(k); })) fail('Anda masih punya kontrak RTO yang berjalan.');
       var patch = { status: perluKembali ? 'nonaktif_proses' : 'nonaktif', rek_kembali: rek, deposit_ket: txt(req.alasan, 160) ? 'Alasan: ' + txt(req.alasan, 160) : String(m.deposit_ket || '') };
       if (depTahan || dilapor) patch.deposit_status = 'minta_kembali';
       store.update('Member', 'id', m.id, patch);
@@ -2440,6 +2611,13 @@ function vrCreateLogic(store) {
         list.push({ booking_id: String(a.id), status: a.status, layanan: 'armada', nama: arSopirNama(a), driver: '', tgl_selesai: '',
           unit: u ? { id: String(u.id), merk: u.merk, model: u.model, warna: u.warna, tnkb: u.tnkb, jenis: u.jenis, foto: String(u.foto || ''), model_id: String(u.model_id || ''), pemilik_id: String(u.pemilik_id) } : null,
           pemilik_id: String(a.pemilik_id || ''), lok: l });
+      });
+      (own ? [] : rtoOnline()).forEach(function (k) {
+        var u = byId('RtoUnit', k.unit_id), p = byId('RtoProduk', k.produk_id), l = arLokasi(k);
+        if (l) l.oleh = 'HP driver';
+        armadaOnline.push(k);
+        list.push({ booking_id: String(k.id), status: k.status, layanan: 'rto', nama: k.nama, driver: '', tgl_selesai: '', pemilik_id: '', lok: l,
+          unit: { id: String(k.unit_id), merk: p ? p.merk : k.kendaraan, model: p ? p.model : '', warna: u ? u.warna : '', tnkb: u ? u.tnkb : '', jenis: p && VR_JENIS[p.jenis] ? p.jenis : 'mobil5', foto: p ? String(p.foto || '') : '', model_id: '', pemilik_id: '' } });
       });
       var out = { aktif: list, waktu: nowIso() };
       if (req.trail && armadaOnline.some(function (a) { return String(a.id) === String(req.trail); })) out.trail = (store.liveGet && store.liveGet('AT:' + req.trail)) || [];
@@ -2709,7 +2887,8 @@ function vrCreateLogic(store) {
     },
     armadaLokasi: function (req) {
       var d = authSopir(req), a = arSopirAktif(d.id);
-      if (!a || !yes(a.online)) return { stop: true };
+      if (!a || !yes(a.online)) a = rtoOnline(d.id)[0]; /* shift dengan unit RTO memakai jalur lokasi yang sama */
+      if (!a) return { stop: true };
       var lat = num(req.lat), lng = num(req.lng);
       if (!lat || !lng || Math.abs(lat) > 90 || Math.abs(lng) > 180) fail('Koordinat tidak valid.');
       if (!store.livePut) fail('Live location belum tersedia.');
@@ -3146,6 +3325,222 @@ function vrCreateLogic(store) {
     },
 
     /* ---------- PENGELOLA ---------- */
+    /* ---------- RTO ---------- */
+    rtoKatalog: function () { return rtoKatalogOut(); },
+    rtoSaya: function (req) { rtoTinjau(); return rtoSayaOut(req); },
+    rtoAjukan: function (req) {
+      if (!fiturOn(settings(), 'rto')) fail('Program RTO belum dibuka.');
+      var o = rtoAuth(req, true), p = rtoProduk(req.produk_id);
+      if (!p || p.status !== 'tampil') fail('Kendaraan ini sudah tidak ditawarkan.');
+      if (p.untuk && p.untuk !== 'semua' && p.untuk !== o.peran) fail(p.untuk === 'mitra' ? 'Kendaraan ini khusus untuk driver online.' : 'Kendaraan ini khusus untuk pemakaian pribadi.');
+      if (!yes(req.setuju)) fail('Setujui pernyataan pengajuan dulu.');
+      var bayar = req.bayar === 'bulanan' ? 'bulanan' : 'harian';
+      if (rtoProdukOut(p).siap && !num(p[bayar])) bayar = bayar === 'harian' ? 'bulanan' : 'harian';
+      if (!txt(req.pekerjaan, 80)) fail('Isi pekerjaan Anda.');
+      var pg = Math.round(num(req.penghasilan)); if (pg <= 0 || pg > 10000000000) fail('Isi perkiraan penghasilan per bulan.');
+      if (store.all('RtoAjuan').some(function (a) { return rtoMilik(a, o) && ['baru', 'ditinjau', 'disetujui'].indexOf(a.status) >= 0; })) fail('Anda masih punya pengajuan RTO yang sedang diproses.');
+      var id; do { id = rid('RA', 5); } while (byId('RtoAjuan', id));
+      store.insert('RtoAjuan', { id: id, waktu: nowIso(), produk_id: String(p.id), peran: o.peran, akun_id: o.id, nama: o.nama, wa: o.wa, kota: o.kota, bayar: bayar, pekerjaan: txt(req.pekerjaan, 80), penghasilan: pg, catatan: txt(req.catatan, 300), status: 'baru', alasan: '', diproses: '' });
+      notify('admin', 'Pengajuan RTO baru', o.nama + ' (' + (o.peran === 'mitra' ? 'driver online' : 'customer') + ') mengajukan ' + p.merk + ' ' + p.model + '.', 'rto:' + id);
+      return rtoSayaOut(req);
+    },
+    rtoBatalAjuan: function (req) {
+      var o = rtoAuth(req), a = byId('RtoAjuan', req.ajuan_id);
+      if (!a || !rtoMilik(a, o)) fail('Pengajuan tidak ditemukan.');
+      if (['baru', 'ditinjau', 'disetujui'].indexOf(a.status) < 0) fail('Pengajuan ini tidak bisa dibatalkan.');
+      store.update('RtoAjuan', 'id', a.id, { status: 'batal', diproses: nowIso() });
+      notify('admin', 'Pengajuan RTO dibatalkan', a.nama + ' membatalkan pengajuan ' + a.id + '.', 'rto:' + a.id);
+      return rtoSayaOut(req);
+    },
+    rtoSetuju: function (req) {
+      var k = rtoKontrakSaya(req);
+      if (k.status !== 'setuju') fail('Kontrak ini tidak menunggu persetujuan.');
+      if (!yes(req.setuju)) fail('Centang persetujuan kontrak dulu.');
+      if (txt(req.nama, 80).toLowerCase() !== String(k.nama).trim().toLowerCase()) fail('Tulis nama lengkap persis seperti di kontrak: ' + k.nama + '.');
+      store.update('RtoKontrak', 'id', k.id, { status: num(k.deposit) > 0 ? 'deposit' : 'siap', setuju_waktu: nowIso(), setuju_nama: txt(req.nama, 80) });
+      notify('admin', 'Kontrak RTO disetujui pembeli', k.nama + ' menyetujui kontrak ' + k.id + '. ' + (num(k.deposit) > 0 ? 'Menunggu deposit.' : 'Siap serah terima.'), 'rto:' + k.id);
+      return rtoSayaOut(req);
+    },
+    rtoBayar: function (req) {
+      var k = rtoKontrakSaya(req), h = rtoHitung(k), jenis = ['deposit', 'akhir'].indexOf(req.jenis) >= 0 ? req.jenis : 'setoran', jumlah = Math.round(num(req.jumlah)), maks;
+      if (jenis === 'deposit') { if (k.status !== 'deposit') fail('Kontrak ini tidak menunggu deposit.'); maks = num(k.deposit) - h.deposit_masuk - h.tunggu.deposit; }
+      else {
+        if (k.status !== 'aktif' && !(k.status === 'dihentikan' && jenis === 'setoran' && h.tunggak > 0)) fail('Kontrak ini tidak sedang berjalan.');
+        if (jenis === 'akhir' && h.sisa > 0) fail('Lunasi semua setoran dulu.');
+        maks = jenis === 'akhir' ? h.akhir_sisa - h.tunggu.akhir : (k.status === 'dihentikan' ? h.tunggak : h.sisa) - h.tunggu.setoran;
+      }
+      if (maks <= 0) fail('Tidak ada tagihan yang perlu dibayar. Mungkin pembayaran Anda masih menunggu verifikasi.');
+      if (jumlah < 1000) fail('Isi jumlah pembayaran dengan benar.');
+      if (jumlah > maks) fail('Jumlah melebihi sisa kewajiban ' + rp(maks) + '.');
+      var metode = txt(req.metode, 20); if (!metode) fail('Pilih metode pembayaran.');
+      var bukti = simpanBukti(req.bukti, 'rto'); if (!bukti) fail('Unggah foto bukti pembayaran.');
+      store.insert('RtoBayar', { id: rid('RB', 8), waktu: nowIso(), kontrak_id: String(k.id), jenis: jenis, jumlah: jumlah, metode: metode, bukti: bukti, status: 'menunggu', oleh: 'pembeli', ket: '', tgl: vrToday(), diproses: '' });
+      notify('admin', 'Pembayaran RTO masuk', k.nama + ' melapor ' + (jenis === 'akhir' ? 'harga beli akhir' : jenis) + ' ' + rp(jumlah) + ' untuk ' + rtoLabel(k) + '. Cek dana lalu verifikasi.', 'rto:' + k.id);
+      return rtoSayaOut(req);
+    },
+    rtoCek: function (req) {
+      var k = rtoKontrakSaya(req);
+      if (k.status !== 'aktif') fail('Kontrak ini tidak sedang berjalan.');
+      if (store.all('RtoCek').some(function (c) { return String(c.kontrak_id) === String(k.id) && c.status === 'menunggu'; })) fail('Cek unit sebelumnya masih diperiksa pengelola.');
+      var odo = Math.round(num(req.odometer)); if (odo <= 0 || odo > 5000000) fail('Isi angka odometer.');
+      var akhir = 0; store.all('RtoCek').forEach(function (c) { if (String(c.kontrak_id) === String(k.id) && c.status === 'ok') akhir = Math.max(akhir, num(c.odometer)); });
+      if (odo < akhir) fail('Odometer lebih kecil dari cek terakhir (' + akhir + ' km).');
+      var foto = (req.foto || []).slice(0, 4).map(function (f) { return simpanBukti(f, 'rtc'); }).filter(Boolean);
+      if (foto.length < 2) fail('Unggah minimal 2 foto: kondisi unit dan odometer.');
+      store.insert('RtoCek', { id: rid('RC', 8), waktu: nowIso(), kontrak_id: String(k.id), tgl: vrToday(), odometer: odo, foto: foto.join('|'), kondisi: req.kondisi === 'masalah' ? 'masalah' : 'baik', catatan: txt(req.catatan, 300), status: 'menunggu', balasan: '' });
+      notify('admin', 'Cek unit RTO dikirim', k.nama + ' - ' + rtoLabel(k) + (req.kondisi === 'masalah' ? ': ADA MASALAH.' : ': kondisi baik.'), 'rto:' + k.id);
+      return rtoSayaOut(req);
+    },
+    rtoShift: function (req) {
+      var k = rtoKontrakSaya(req);
+      if (k.peran !== 'mitra') fail('Shift hanya untuk driver online.');
+      if (k.status !== 'aktif') fail('Kontrak ini tidak sedang berjalan.');
+      var a = arSopirAktif(k.akun_id); if (a && yes(a.online)) fail('Selesaikan shift armada online dulu.');
+      if (req.aksi === 'selesai') store.update('RtoKontrak', 'id', k.id, { online: 'tidak' });
+      else {
+        rtoOnline(k.akun_id).forEach(function (x) { store.update('RtoKontrak', 'id', x.id, { online: 'tidak' }); });
+        store.update('RtoKontrak', 'id', k.id, { online: 'ya' });
+        if (store.livePut) store.livePut('AT:' + k.id, []);
+      }
+      return rtoSayaOut(req);
+    },
+    rtoAdminData: function (req) {
+      var s = authAdmin(req, true), penuh = !s.__monitor, peta = rtoPeta(); rtoTinjau();
+      var K = store.all('RtoKontrak').map(function (k) { return rtoKontrakOut(k, peta, penuh ? 'penuh' : 'lihat'); }), jalan = K.filter(function (k) { return k.status === 'aktif'; });
+      var U = store.all('RtoUnit').filter(function (u) { return u.status !== 'hapus'; });
+      var r = { aktif: jalan.length, tunggak: K.reduce(function (t, k) { return t + (k.status === 'aktif' || k.status === 'dihentikan' ? k.hitung.tunggak : 0); }, 0), tinjau: jalan.filter(function (k) { return k.hitung.tinjau; }).length, hampir: jalan.filter(function (k) { return k.hitung.persen >= 90; }).length,
+        tersedia: U.filter(function (u) { return u.status === 'tersedia'; }).length, unit: U.length };
+      if (penuh) { r.modal = U.reduce(function (t, u) { return t + num(u.harga_beli); }, 0); r.masuk = K.reduce(function (t, k) { return t + k.masuk; }, 0); }
+      return { hari_ini: vrToday(), monitor: !penuh, fitur: { rto: fiturOn(s, 'rto'), kontrak: fiturOn(s, 'rto_kontrak') }, ringkas: r,
+        produk: store.all('RtoProduk').filter(function (p) { return p.status !== 'hapus'; }).map(function (p) { return rtoProdukOut(p, true); }),
+        unit: U.map(function (u) { var o = { id: String(u.id), produk_id: String(u.produk_id), tnkb: String(u.tnkb || ''), rangka: String(u.rangka || ''), warna: String(u.warna || ''), tahun: String(u.tahun || ''), tgl_beli: String(u.tgl_beli || ''), bpkb: String(u.bpkb || ''), catatan: String(u.catatan || ''), status: u.status };
+          if (penuh) o.harga_beli = num(u.harga_beli); return o; }),
+        ajuan: store.all('RtoAjuan').slice(-300).reverse().map(rtoAjuanOut), kontrak: K.reverse(), bayar: store.all('RtoBayar').slice(-400).reverse().map(rtoBayarOut), cek: store.all('RtoCek').slice(-200).reverse().map(rtoCekOut) };
+    },
+    rtoAdmin: function (req) {
+      var s = authAdmin(req), x = req.data || {}, k, a, u, p, h, A = String(req.aksi || '');
+      function rentang(v, nm, min, maks) { v = Math.round(num(v)); if (v < min || v > maks) fail(nm + ' harus ' + min.toLocaleString('id-ID') + ' sampai ' + maks.toLocaleString('id-ID') + '.'); return v; }
+      function ambilK(st) { k = byId('RtoKontrak', req.kontrak_id); if (!k) fail('Kontrak tidak ditemukan.'); if (st && st.indexOf(k.status) < 0) fail('Aksi ini tidak sesuai status kontrak.'); return k; }
+      function selesaiOut() { return actions.rtoAdminData({ pin: req.pin }); }
+      if (A === 'produk') {
+        p = req.id ? rtoProduk(req.id) : null; if (req.id && !p) fail('Kendaraan tidak ditemukan.');
+        if (!VR_RTO_JENIS[x.jenis]) fail('Pilih jenis kendaraan.');
+        var row = { jenis: x.jenis, energi: VR_RTO_ENERGI[x.energi] ? x.energi : 'listrik', merk: txt(x.merk, 40), model: txt(x.model, 60), tahun: txt(x.tahun, 4).replace(/\D/g, ''), warna: txt(x.warna, 60), info: txt(x.info, 600),
+          harga: rentang(x.harga, 'Harga kendaraan', 0, 1e11), tampil_harga: yes(x.tampil_harga) ? 'ya' : 'tidak', harian: rentang(x.harian, 'Setoran harian', 0, 1e8), bulanan: rentang(x.bulanan, 'Setoran bulanan', 0, 1e9), tenor: rentang(x.tenor, 'Tenor (bulan)', 0, 120), deposit: rentang(x.deposit, 'Deposit', 0, 1e10),
+          deposit_sifat: VR_RTO_DEPOSIT[x.deposit_sifat] ? x.deposit_sifat : 'kontrak', harga_akhir: rentang(x.harga_akhir, 'Harga beli akhir', 0, 1e11), libur: vrRtoLibur(x.libur).join(','), toleransi: rentang(x.toleransi || 3, 'Toleransi telat', 1, 60), cek_hari: rentang(x.cek_hari, 'Jarak cek unit', 0, 365),
+          termasuk: txt(x.termasuk, 400), tanggungan: txt(x.tanggungan, 400), syarat: txt(x.syarat, 600), untuk: ['customer', 'mitra'].indexOf(x.untuk) >= 0 ? x.untuk : 'semua', status: x.status === 'tampil' ? 'tampil' : 'sembunyi' };
+        if (!row.merk || !row.model) fail('Isi merk dan tipe kendaraan.');
+        if ((row.harian || row.bulanan) && !row.tenor) fail('Isi tenor (bulan).');
+        var f = String(x.foto || ''); if (/^data:image/.test(f)) f = simpanBukti(f, 'rtp') || (store.allowDataFoto ? f : ''); row.foto = f && !/^(https?:\/\/|img\/|data:image)/i.test(f) ? '' : f;
+        if (p) store.update('RtoProduk', 'id', p.id, row);
+        else { row.id = rid('RP', 5); row.urut = store.all('RtoProduk').length + 1; row.dibuat = nowIso(); store.insert('RtoProduk', row); }
+        return selesaiOut();
+      }
+      if (A === 'produk_status') { p = rtoProduk(req.id); if (!p) fail('Kendaraan tidak ditemukan.'); store.update('RtoProduk', 'id', p.id, { status: x.status === 'tampil' ? 'tampil' : 'sembunyi' }); return selesaiOut(); }
+      if (A === 'produk_hapus') {
+        p = rtoProduk(req.id); if (!p) fail('Kendaraan tidak ditemukan.');
+        if (store.all('RtoUnit').some(function (q) { return String(q.produk_id) === String(p.id) && ['tersedia', 'dipesan', 'kontrak'].indexOf(q.status) >= 0; })) fail('Masih ada unit stok atau kontrak untuk kendaraan ini.');
+        store.update('RtoProduk', 'id', p.id, { status: 'hapus' }); return selesaiOut();
+      }
+      if (A === 'contoh') {
+        var ada = store.all('RtoProduk').filter(function (q) { return q.status !== 'hapus'; }).map(function (q) { return vrKey(q.merk + q.model); });
+        [['mobil7', 'VinFast', 'Limo Green', 'Hitam', 'img/model/vinfast-limo-green.webp', 380000, 11400000, 60, 22800000, 'Asuransi 5 tahun; langganan baterai gratis 2 tahun pertama', 'Perawatan berkala; langganan baterai setelah 2 tahun'],
+          ['mobil5', 'VinFast', 'VF e34', 'Putih', 'img/model/vinfast-vf-e34.webp'], ['mobil7', 'VinFast', 'VF MPV 7', 'Zenith Grey', 'img/model/vinfast-vf-mpv7.webp'], ['motor', 'ALVA', 'N3', '', '']].forEach(function (c, i) {
+          if (ada.indexOf(vrKey(c[1] + c[2])) >= 0) return;
+          store.insert('RtoProduk', { id: rid('RP', 5), jenis: c[0], energi: 'listrik', merk: c[1], model: c[2], tahun: '', warna: c[3], foto: c[4], info: '', harga: 0, tampil_harga: 'ya', harian: c[5] || 0, bulanan: c[6] || 0, tenor: c[7] || 0, deposit: c[8] || 0, deposit_sifat: 'kontrak', harga_akhir: 0, libur: '', toleransi: 3, cek_hari: 14,
+            termasuk: c[9] || '', tanggungan: c[10] || '', syarat: 'Driver online: aktif di aplikasi Vast Travel dan punya akun aplikasi ojol. Bersedia cek unit berkala.', untuk: 'semua', status: 'sembunyi', urut: i + 1, dibuat: nowIso() });
+        });
+        return selesaiOut();
+      }
+      if (A === 'unit') {
+        u = req.id ? byId('RtoUnit', req.id) : null; p = rtoProduk(x.produk_id); if (!p) fail('Pilih kendaraan.');
+        if (req.id && !u) fail('Unit tidak ditemukan.');
+        if (u && String(u.produk_id) !== String(p.id) && u.status !== 'tersedia') fail('Kendaraan tidak bisa diganti karena unit sudah terikat kontrak.');
+        var t = txt(x.tnkb, 15).toUpperCase(), rk = txt(x.rangka, 30).toUpperCase(); if (!t && !rk) fail('Isi nomor polisi atau nomor rangka.');
+        if (store.all('RtoUnit').some(function (q) { return q.status !== 'hapus' && (!u || q.id !== u.id) && ((t && vrKey(q.tnkb) === vrKey(t)) || (rk && vrKey(q.rangka) === vrKey(rk))); })) fail('Nomor polisi atau rangka ini sudah ada di stok RTO.');
+        if (t && store.all('Unit').some(function (q) { return q.status !== 'hapus' && vrKey(q.tnkb) === vrKey(t); })) fail('Nomor polisi ini masih terdaftar sebagai unit sewa harian. Hapus dulu dari Armada.');
+        var ur = { produk_id: String(p.id), tnkb: t, rangka: rk, warna: txt(x.warna, 40), tahun: txt(x.tahun, 4).replace(/\D/g, ''), harga_beli: rentang(x.harga_beli, 'Harga beli', 0, 1e11), tgl_beli: vrDateKey(x.tgl_beli), bpkb: txt(x.bpkb, 120), catatan: txt(x.catatan, 200) };
+        if (u) store.update('RtoUnit', 'id', u.id, ur); else { ur.id = rid('RU', 5); ur.status = 'tersedia'; ur.dibuat = nowIso(); store.insert('RtoUnit', ur); }
+        return selesaiOut();
+      }
+      if (A === 'unit_hapus') { u = byId('RtoUnit', req.id); if (!u) fail('Unit tidak ditemukan.'); if (u.status !== 'tersedia') fail('Unit terikat kontrak, tidak bisa dihapus.'); store.update('RtoUnit', 'id', u.id, { status: 'hapus' }); return selesaiOut(); }
+      if (A === 'ajuan') {
+        a = byId('RtoAjuan', req.ajuan_id); if (!a) fail('Pengajuan tidak ditemukan.');
+        if (['baru', 'ditinjau', 'disetujui'].indexOf(a.status) < 0) fail('Pengajuan ini sudah selesai diproses.');
+        var ks = { ditinjau: 'sedang ditinjau pengelola.', disetujui: 'disetujui. Pengelola akan menyiapkan kontrak.', ditolak: 'belum bisa disetujui.' }[x.status]; if (!ks) fail('Pilih hasil peninjauan.');
+        if (x.status === 'ditolak' && !txt(x.alasan, 200)) fail('Isi alasan penolakan.');
+        store.update('RtoAjuan', 'id', a.id, { status: x.status, alasan: txt(x.alasan, 200), diproses: nowIso() });
+        notify(a.peran === 'mitra' ? 'S:' + a.akun_id : 'H:' + vrNormWa(a.wa), 'Pengajuan RTO ' + a.id, 'Pengajuan Anda ' + ks + (x.status === 'ditolak' ? ' Alasan: ' + txt(x.alasan, 200) : ''), 'rto:' + a.id);
+        return selesaiOut();
+      }
+      if (A === 'kontrak') {
+        if (!fiturOn(s, 'rto_kontrak')) fail('Nyalakan dulu "RTO: kontrak & setoran" setelah naskah kontrak diperiksa ahli hukum.');
+        a = byId('RtoAjuan', req.ajuan_id); if (!a || a.status !== 'disetujui') fail('Setujui pengajuan dulu.');
+        u = byId('RtoUnit', x.unit_id); if (!u || u.status !== 'tersedia') fail('Pilih unit stok yang tersedia.');
+        p = byId('RtoProduk', u.produk_id);
+        var by = x.bayar === 'bulanan' ? 'bulanan' : 'harian', tn = rentang(x.tenor, 'Tenor (bulan)', 1, 120), lb = by === 'harian' ? vrRtoLibur(x.libur).join(',') : '', dp = rentang(x.deposit, 'Deposit', 0, 1e10), st = rentang(x.setoran, 'Setoran', 1000, 1e9), N = vrRtoJumlah(by, tn, lb);
+        if (dp && ['kembali', 'potong', 'muka'].indexOf(x.deposit_sifat) < 0) fail('Tentukan perlakuan deposit untuk kontrak ini.');
+        if (x.deposit_sifat === 'potong' && dp >= st * N) fail('Deposit melebihi total setoran.');
+        if (txt(x.ketentuan_berhenti, 1000).length < 15) fail('Isi ketentuan bila pembeli berhenti di tengah jalan.');
+        var kid; do { kid = rid('RK', 5); } while (byId('RtoKontrak', kid));
+        k = { id: kid, ajuan_id: String(a.id), produk_id: String(u.produk_id), unit_id: String(u.id), peran: a.peran, akun_id: String(a.akun_id), nama: a.nama, wa: a.wa, kendaraan: p.merk + ' ' + p.model, bayar: by, setoran: st, tenor: tn, jumlah: N, deposit: dp, deposit_sifat: dp ? x.deposit_sifat : 'kembali', deposit_status: '',
+          harga_akhir: rentang(x.harga_akhir, 'Harga beli akhir', 0, 1e11), harga_beli: num(u.harga_beli), libur: lb, toleransi: rentang(x.toleransi || 3, 'Toleransi telat', 1, 60), cek_hari: rentang(x.cek_hari, 'Jarak cek unit', 0, 365), termasuk: txt(x.termasuk, 400), tanggungan: txt(x.tanggungan, 400), ketentuan: txt(x.ketentuan, 4000), ketentuan_berhenti: txt(x.ketentuan_berhenti, 1000),
+          status: 'setuju', setuju_waktu: '', setuju_nama: '', mulai: '', selesai: '', alasan: '', kembali: 0, jeda: '', tahap: 0, ingat: '', ingat_cek: '', online: 'tidak', balik_nama: '', dibuat: nowIso() };
+        store.insert('RtoKontrak', k); store.update('RtoUnit', 'id', u.id, { status: 'dipesan' }); store.update('RtoAjuan', 'id', a.id, { status: 'kontrak', diproses: nowIso() });
+        rtoKabari(k, 'Kontrak RTO siap dibaca', 'Kontrak ' + kid + ' untuk ' + rtoLabel(k) + ' menunggu persetujuan Anda di aplikasi.');
+        return selesaiOut();
+      }
+      if (A === 'batal') {
+        ambilK(['setuju', 'deposit', 'siap']); h = rtoHitung(k);
+        if (h.tunggu_n) fail('Masih ada pembayaran menunggu verifikasi.');
+        store.update('RtoKontrak', 'id', k.id, { status: h.deposit_masuk > 0 ? 'dihentikan' : 'batal', selesai: vrToday(), alasan: txt(x.alasan, 200) || 'Dibatalkan sebelum serah terima', deposit_status: h.deposit_masuk > 0 ? 'harus_kembali' : '' });
+        store.update('RtoUnit', 'id', k.unit_id, { status: 'tersedia' }); rtoKabari(k, 'Kontrak RTO dibatalkan', 'Kontrak ' + k.id + ' dibatalkan. ' + txt(x.alasan, 200)); return selesaiOut();
+      }
+      if (A === 'verif') {
+        var b = byId('RtoBayar', req.bayar_id); if (!b || b.status !== 'menunggu') fail('Pembayaran sudah diproses.');
+        k = byId('RtoKontrak', b.kontrak_id); var ok = yes(x.ok); if (!ok && !txt(x.ket, 120)) fail('Isi alasan penolakan.');
+        store.update('RtoBayar', 'id', b.id, { status: ok ? 'ok' : 'tolak', ket: txt(x.ket, 120), diproses: nowIso() });
+        rtoKabari(k, ok ? 'Pembayaran RTO diterima' : 'Pembayaran RTO ditolak', rp(num(b.jumlah)) + ' untuk ' + rtoLabel(k) + (ok ? ' sudah diterima.' : ' ditolak: ' + txt(x.ket, 120)));
+        if (ok) rtoSetelahBayar(k); return selesaiOut();
+      }
+      if (A === 'catat') {
+        ambilK(['deposit', 'aktif', 'dihentikan']); h = rtoHitung(k); var jn = k.status === 'deposit' ? 'deposit' : h.sisa > 0 ? 'setoran' : 'akhir';
+        var mk = jn === 'deposit' ? num(k.deposit) - h.deposit_masuk - h.tunggu.deposit : jn === 'akhir' ? h.akhir_sisa - h.tunggu.akhir : (k.status === 'dihentikan' ? h.tunggak : h.sisa) - h.tunggu.setoran, jm = Math.round(num(x.jumlah));
+        if (mk <= 0) fail('Tidak ada sisa yang bisa dicatat.'); if (jm < 1000 || jm > mk) fail('Jumlah harus antara ' + rp(1000) + ' dan ' + rp(mk) + '.');
+        store.insert('RtoBayar', { id: rid('RB', 8), waktu: nowIso(), kontrak_id: String(k.id), jenis: jn, jumlah: jm, metode: txt(x.metode, 20) || 'Tunai', bukti: '', status: 'ok', oleh: 'pengelola', ket: txt(x.ket, 120), tgl: vrToday(), diproses: nowIso() });
+        rtoKabari(k, 'Pembayaran RTO dicatat', rp(jm) + ' untuk ' + rtoLabel(k) + ' dicatat pengelola.'); rtoSetelahBayar(k); return selesaiOut();
+      }
+      if (A === 'mulai') {
+        ambilK(['siap']); var tgl = vrDateKey(x.mulai) || vrToday(); if (tgl > vrToday() || tgl < vrAddDays(vrToday(), -31)) fail('Tanggal serah terima harus hari ini atau maksimal 31 hari lalu.');
+        store.update('RtoKontrak', 'id', k.id, { status: 'aktif', mulai: tgl }); store.update('RtoUnit', 'id', k.unit_id, { status: 'kontrak' });
+        k = byId('RtoKontrak', k.id); rtoKabari(k, 'RTO dimulai', rtoLabel(k) + ' sudah diserahterimakan. Tagihan pertama ' + vrRtoTanggal(k, 0) + ' pukul 21.00 WIB.'); return selesaiOut();
+      }
+      if (A === 'jeda') {
+        ambilK(['aktif']); var jd = vrDateKey(x.jeda); if (x.jeda && (!jd || jd < vrToday() || jd > vrAddDays(vrToday(), 60))) fail('Kelonggaran maksimal 60 hari ke depan.');
+        store.update('RtoKontrak', 'id', k.id, { jeda: jd || '', tahap: 0 }); if (jd) rtoKabari(k, 'Kelonggaran setoran RTO', 'Pengelola memberi kelonggaran sampai ' + jd + '. Tagihan tetap berjalan.'); return selesaiOut();
+      }
+      if (A === 'hentikan') {
+        ambilK(['aktif']); if (!txt(x.alasan, 300)) fail('Isi alasan penghentian.');
+        var kb = rentang(x.kembali, 'Uang yang dikembalikan', 0, 1e11); h = rtoHitung(k); if (h.tunggu_n) fail('Masih ada pembayaran menunggu verifikasi.');
+        store.update('RtoKontrak', 'id', k.id, { status: 'dihentikan', selesai: vrToday(), alasan: txt(x.alasan, 300), kembali: kb, online: 'tidak', tahap: 0, deposit_status: kb > 0 ? 'harus_kembali' : 'selesai' });
+        store.update('RtoUnit', 'id', k.unit_id, { status: 'tersedia' }); rtoKabari(k, 'Kontrak RTO dihentikan', rtoLabel(k) + ': ' + txt(x.alasan, 300) + (kb ? '. Uang kembali ' + rp(kb) + '.' : '.')); return selesaiOut();
+      }
+      if (A === 'kembali') { ambilK(['dihentikan', 'lunas', 'milik']); if (k.deposit_status !== 'harus_kembali' && !(k.deposit_sifat === 'kembali' && k.deposit_status === 'ditahan' && k.status !== 'dihentikan')) fail('Tidak ada uang yang perlu dikembalikan.');
+        store.update('RtoKontrak', 'id', k.id, { deposit_status: 'dikembalikan' }); rtoKabari(k, 'Pengembalian dana RTO', 'Dana untuk kontrak ' + k.id + ' sudah dikembalikan.'); return selesaiOut(); }
+      if (A === 'milik') {
+        ambilK(['lunas']); if (k.deposit_sifat === 'kembali' && k.deposit_status === 'ditahan') fail('Kembalikan deposit pembeli dulu.');
+        var bn = vrDateKey(x.balik_nama); if (!bn || bn > vrToday()) fail('Isi tanggal balik nama / penyerahan BPKB.');
+        store.update('RtoKontrak', 'id', k.id, { status: 'milik', balik_nama: bn }); store.update('RtoUnit', 'id', k.unit_id, { status: 'milik', bpkb: 'Diserahkan ke pembeli ' + bn });
+        rtoKabari(k, 'Kendaraan resmi milik Anda', 'BPKB dan balik nama ' + rtoLabel(k) + ' selesai. Terima kasih!'); return selesaiOut();
+      }
+      if (A === 'cek') {
+        var c = byId('RtoCek', req.cek_id); if (!c || c.status !== 'menunggu') fail('Cek unit sudah diproses.');
+        if (!yes(x.ok) && !txt(x.balasan, 200)) fail('Isi hal yang perlu diperbaiki.');
+        store.update('RtoCek', 'id', c.id, { status: yes(x.ok) ? 'ok' : 'tolak', balasan: txt(x.balasan, 200) });
+        rtoKabari(byId('RtoKontrak', c.kontrak_id), yes(x.ok) ? 'Cek unit diterima' : 'Cek unit perlu diulang', txt(x.balasan, 200) || 'Terima kasih, kondisi unit sudah diperiksa.'); return selesaiOut();
+      }
+      fail('Aksi RTO tidak dikenal.');
+    },
     adminData: function (req) {
       var s = authAdmin(req, true), set = {}, ro = !!s.__monitor;
       seedModel();
@@ -3161,7 +3556,7 @@ function vrCreateLogic(store) {
         token: store.all('Token').slice(-600).map(tokenOut), fitur_daftar: VR_FITUR, banner_semua: bannerList(s), token_terjual: (function () { var o = {}; VR_JENIS_TOKEN.forEach(function (j) { o[j] = tokenTerjual(j); }); return o; })(),
         monitor: ro, monitor_aktif: !!s.monitor_pin,
         sopir_menunggu: store.all('Sopir').filter(function (d) { return d.status === 'menunggu'; }).length,
-        armada_online: store.all('Armada').filter(function (a) { return arAktif(a) && yes(a.online); }).length, sopir_aksi: store.all('Sopir').filter(function (d) { return d.status === 'menunggu' || (d.status === 'aktif' && (String(d.deposit_status || '') === 'dilaporkan' || String(d.deposit_status || '') === 'minta_kembali' || String(d.ajuan_status || '') === 'menunggu')); }).length,
+        rto_aksi: rtoAksiJumlah(), rto_online: rtoOnline().length, armada_online: store.all('Armada').filter(function (a) { return arAktif(a) && yes(a.online); }).length, sopir_aksi: store.all('Sopir').filter(function (d) { return d.status === 'menunggu' || (d.status === 'aktif' && (String(d.deposit_status || '') === 'dilaporkan' || String(d.deposit_status || '') === 'minta_kembali' || String(d.ajuan_status || '') === 'menunggu')); }).length,
         unit: store.all('Unit').filter(function (u) { return u.status !== 'hapus'; }).map(unitFull),
         booking: store.all('Booking').slice(-1500).reverse().map(bookingOut),
         terpakai: jadwalTerpakai(s), model_all: models(true)
@@ -3577,7 +3972,7 @@ function vrCreateLogic(store) {
 function vrSeed() {
   var now = Date.now(), H = 3600000, today = vrToday();
   function iso(ms) { return new Date(ms).toISOString(); }
-  var demoSet = { driver: 'Andi=081211110001=1111=180000;Bayu=081211110002=2222=;Cahyo=081211110003=3333=220000', monitor_pin: '9999', qris: 'img/qris-demo.png', rek_bca: '1234567890 a.n. PT Alekatama Karya Persada',
+  var demoSet = { driver: 'Andi=081211110001=1111=180000;Bayu=081211110002=2222=;Cahyo=081211110003=3333=220000', monitor_pin: '9999', qris: 'img/qris-demo.png', rek_bca: '1234567890 a.n. Vast Travel',
     dana: '081200001111 a.n. Vast Travel', gopay: '081200001111 a.n. Vast Travel', ovo: '081200001111 a.n. Vast Travel', linkaja: '081200001111 a.n. Vast Travel' };
   var Pengaturan = [];
   for (var k in VR_DEFAULTS) Pengaturan.push({ kunci: k, nilai: k in demoSet ? demoSet[k] : VR_DEFAULTS[k] });
@@ -4269,7 +4664,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
             ada[it.booking_id] = 1;
             var u = it.unit || {}, lbl = esc(u.tnkb || it.booking_id), col = lokWarna(l);
             var icon = L.divIcon({ className: 'vt-pin', iconSize: null, html: '<div class="pin" style="--c:' + col + '"><span>' + (u.jenis === 'motor' ? '🛵' : '🚗') + '</span><b>' + lbl + '</b></div>' });
-            var pop = '<b>' + esc((u.merk || '') + ' ' + (u.model || '')) + '</b> · ' + lbl + '<br>' + esc(it.layanan === 'armada' ? 'Armada online · sopir ' + it.nama : it.layanan === 'lepas' ? 'Lepas kunci · ' + it.nama : 'Driver ' + (it.driver || '-') + ' · ' + it.nama) +
+            var pop = '<b>' + esc((u.merk || '') + ' ' + (u.model || '')) + '</b> · ' + lbl + '<br>' + esc(it.layanan === 'armada' ? 'Armada online · sopir ' + it.nama : it.layanan === 'rto' ? 'Unit RTO · ' + it.nama : it.layanan === 'lepas' ? 'Lepas kunci · ' + it.nama : 'Driver ' + (it.driver || '-') + ' · ' + it.nama) +
               '<br><small>' + esc(lokLabel(l)) + ' · ' + esc(l.oleh || '') + '</small><br><a href="https://www.google.com/maps?q=' + l.lat + ',' + l.lng + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
             if (marks[it.booking_id]) { marks[it.booking_id].setLatLng([l.lat, l.lng]).setIcon(icon).setPopupContent(pop); }
             else marks[it.booking_id] = L.marker([l.lat, l.lng], { icon: icon }).addTo(map).bindPopup(pop);
@@ -4655,6 +5050,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     ['Penyimpanan & keamanan', 'Data disimpan di server berpengaman dengan akses terbatas (PIN per akun). Data pemesanan disimpan selama diperlukan untuk pembukuan dan kewajiban pajak; data akun yang dihapus dikosongkan dari data pribadinya.'],
     ['Hak Anda', 'Anda berhak mengakses, memperbaiki, menarik persetujuan, dan meminta penghapusan data pribadi Anda dengan menghubungi pengelola melalui chat di aplikasi atau WhatsApp. Permintaan diproses paling lambat 3x24 jam kerja.'],
     ['Peran platform', 'PT Alekatama Karya Persada bukan pemilik, penyewa, maupun pihak yang menyewakan kendaraan. Perjanjian sewa terjadi langsung antara penyewa dan mitra pemilik unit, dan penyewa membayar langsung ke rekening/QRIS mitra. Kami menyediakan aplikasi, verifikasi member, persetujuan pesanan, pencatatan serah terima, dan mediasi bila terjadi perselisihan, tanpa menanggung kewajiban para pihak dalam perjanjian sewa.'],
+    ['Program RTO (sewa beli)', 'Berbeda dari sewa biasa, kendaraan pada program RTO adalah milik pengelola Vast Travel sampai seluruh kewajiban pembeli lunas, dan perjanjiannya terjadi langsung antara pembeli dan pengelola. Untuk program ini kami juga mengumpulkan pekerjaan, penghasilan, riwayat setoran, serta foto kondisi dan odometer unit. Data tersebut dipakai untuk menilai pengajuan dan menjalankan kontrak, dan hanya dilihat pengelola. Untuk driver online, lokasi unit dibagikan selama shift. Ketentuan setiap pembeli tertulis di kontrak yang disetujui di aplikasi.'],
     ['Syarat penyewa', 'Sewa lepas kunci khusus member terverifikasi yang memiliki SIM sesuai. Penyewa menyetujui Perjanjian Sewa dengan mitra pada setiap pesanan, membayar sewa dan deposit langsung ke mitra setelah pesanan disetujui, memeriksa unit saat serah terima, dan bertanggung jawab atas penggunaan, kebersihan, denda tilang, serta kerusakan atau kehilangan selama masa sewa. Deposit dikembalikan mitra setelah unit kembali dalam kondisi sesuai foto serah terima; potongan wajib disertai alasan dan bukti foto, dan keberatan dapat diajukan ke pengelola.'],
     ['Syarat mitra', 'Mitra menjamin unit miliknya sah, layak jalan, pajaknya hidup, dan berasuransi; mitra bertanggung jawab atas unitnya dan atas pemenuhan Perjanjian Sewa kepada penyewa. Mitra menetapkan harga sewa, menerima pembayaran langsung dari penyewa, dan wajib mengonfirmasi pembayaran yang diterima secara jujur di aplikasi. Atas setiap pesanan yang lunas, mitra membayar fee aplikasi kepada PT Alekatama Karya Persada sebesar persentase yang berlaku di aplikasi, dipotong dari saldo fee prabayar mitra. Fee dikembalikan ke saldo bila pesanan dibatalkan. Hubungan ini adalah kemitraan penggunaan platform, bukan sewa-menyewa dengan pengelola dan bukan bagi hasil.']
   ];
@@ -4926,7 +5322,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     function trackCfg() { var a = S.d.armada; return { interval: 10, body: { action: 'armadaLokasi', peran: 'sopir', sopir_id: S.auth.sopir_id, pin: S.auth.pin }, judul: 'Shift armada ' + (a && a.unit ? a.unit.tnkb : '') }; }
     function resumeTrack() {
       var a = S.d && S.d.armada;
-      if (a && a.online && a.status === 'aktif') { if (!V.trackOn()) V.trackStart(trackCfg()); } else if (V.trackOn()) V.trackStop();
+      if ((a && a.online && a.status === 'aktif') || (S.d && S.d.rto && S.d.rto.online)) { if (!V.trackOn()) V.trackStart(trackCfg()); } else if (V.trackOn()) V.trackStop();
     }
     function keluar() { V.trackStop(); V.lsDel('vt_sopir'); S.auth = null; S.d = null; if (o.onExit) o.onExit(); }
     function hero(sub) {
@@ -4937,7 +5333,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       if (!S.auth) return login();
       return V.api('dataSopir', S.auth).then(function (d) {
         S.d = d;
-        if (!S.notif) { S.notif = 1; V.notifStart({ peran: 'sopir', app: 'Vast Travel Mitra', payload: function () { return S.auth; }, onNew: function () { load(); } }); }
+        if (!S.notif) { S.notif = 1; V.notifStart({ peran: 'sopir', app: 'Vast Travel Mitra', payload: function () { return S.auth; }, onNew: function () { load(true); } }); }
         resumeTrack(); if (!diam || !document.getElementById('sheet')) render();
       }).catch(function (e) {
         if (/PIN|belum aktif|salah/.test(e.message)) { V.trackStop(); V.lsDel('vt_sopir'); S.auth = null; V.toast(e.message, true); return login(); }
@@ -5010,13 +5406,19 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       var bk = document.getElementById('s-back'); if (bk) bk.onclick = function () { o.onExit(); };
     }
     var TABS = [['beranda', 'Beranda'], ['bayar', 'Bayar'], ['harian', 'Laporan harian'], ['info', 'Info']];
+    function vRto() { return '<div id="rto-box"></div>'; }
+    function bRto() {
+      window.VRR.panel(document.getElementById('rto-box'), { tab: S.d.rto.kontrak ? 'saya' : 'katalog', login: function () { }, auths: function () { return [Object.assign({ peran: 'mitra' }, S.auth)]; },
+        shift: function (mulai) { S.d.rto.online = mulai; if (mulai) V.trackStart(trackCfg()); else V.trackStop(); } });
+    }
     function render() {
-      var d = S.d, a = d.armada, body = ({ beranda: vBeranda, bayar: vBayar, harian: vHarian, info: vInfo })[S.tab]();
+      if (S.tab === 'rto' && !(S.d.rto && S.d.rto.aktif)) S.tab = 'beranda';
+      var d = S.d, a = d.armada, body = ({ beranda: vBeranda, bayar: vBayar, harian: vHarian, info: vInfo, rto: vRto })[S.tab]();
       var sub = !a ? 'Belum ada unit armada.' : (a.unit ? unitNama(a) : '') + ' · ' + (ST[a.status] ? ST[a.status][1] : a.status);
-      app.innerHTML = hero(esc(sub)) + '<main style="margin-top:-60px;position:relative" class="stack"><div class="chips">' + TABS.map(function (t) { return '<button class="chip" data-t="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + body + '</main>';
+      app.innerHTML = hero(esc(sub)) + '<main style="margin-top:-60px;position:relative" class="stack"><div class="chips">' + TABS.concat(d.rto && d.rto.aktif ? [['rto', 'RTO']] : []).map(function (t) { return '<button class="chip" data-t="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + body + '</main>';
       var bl = document.getElementById('bell'); if (bl) bl.onclick = function () { V.openNotif(function () { load(); }); }; bindDep(); V.bindDemoReset(); V.notifPoll();
       app.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); }; });
-      ({ beranda: bBeranda, bayar: bBayar, harian: bHarian, info: bInfo })[S.tab]();
+      ({ beranda: bBeranda, bayar: bBayar, harian: bHarian, info: bInfo, rto: bRto })[S.tab]();
     }
     var DEPL = { menunggu: 'menunggu pembayaran', dilaporkan: 'bukti sedang diverifikasi', ditahan: 'ditahan', minta_kembali: 'menunggu dikembalikan', dikembalikan: 'sudah dikembalikan' };
     function depCard() {
@@ -5639,7 +6041,328 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     muat();
   }
 
-  window.VRA = { sopir: sopir, pemilik: pemilik, admin: admin, massal: massal, katalog: katalog };
+  window.VRA = { sopir: sopir, pemilik: pemilik, admin: admin, massal: massal, katalog: katalog, util: { methodList: methodList, methodBox: methodBox, bindCp: bindCp } };
+})();
+
+</script>
+<script>
+/* RTO (sewa beli) semua jenis kendaraan. Unit milik Vast Travel, terpisah dari unit sewa harian.
+   VRR.panel = katalog, simulasi, pengajuan & kontrak (aplikasi Sewa dan Mitra). VRR.admin = pengelola / monitor / web admin. */
+(function () {
+  var V = window.VR, esc = V.esc, rp = V.rp, ic = V.ic, U = window.VRA.util;
+  var KS = { setuju: ['wait', 'Menunggu persetujuan pembeli'], deposit: ['wait', 'Menunggu deposit'], siap: ['wait', 'Siap serah terima'], aktif: ['', 'Berjalan'], lunas: ['', 'Lunas, proses balik nama'], milik: ['', 'Milik pembeli'], dihentikan: ['no', 'Dihentikan'], batal: ['no', 'Dibatalkan'] };
+  var AS = { baru: ['wait', 'Baru'], ditinjau: ['wait', 'Ditinjau'], disetujui: ['', 'Disetujui'], ditolak: ['no', 'Ditolak'], batal: ['no', 'Dibatalkan'], kontrak: ['', 'Jadi kontrak'] };
+  var BS = { ok: ['', 'Diterima'], tolak: ['no', 'Ditolak'], menunggu: ['wait', 'Menunggu verifikasi'] }, CS = { ok: ['', 'Diterima'], tolak: ['no', 'Perlu diulang'], menunggu: ['wait', 'Diperiksa'] };
+  var JB = { setoran: 'Setoran', deposit: 'Deposit', akhir: 'Harga beli akhir' }, HR = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  function tag(m, k) { var t = m[k] || ['wait', k]; return '<span class="tag ' + t[0] + '">' + t[1] + '</span>'; }
+  function err(e) { V.toast(e && e.message ? e.message : String(e), true); }
+  function val(el, id) { var x = el.querySelector('#' + id); return x ? (x.type === 'checkbox' ? x.checked : x.value) : ''; }
+  function per(b) { return b === 'bulanan' ? '/bulan' : '/hari'; }
+  function foto(f, w, h) { return f ? '<img src="' + esc(V.imgUrl(f)) + '" alt="" style="width:' + w + ';height:' + h + 'px;object-fit:contain;flex:none">' : '<span style="width:' + w + ';height:' + h + 'px;display:grid;place-items:center;color:var(--g700);flex:none">' + ic('car') + '</span>'; }
+  function baris(a, b) { return '<div class="row between small" style="align-items:flex-start"><span class="muted">' + a + '</span><b class="num" style="text-align:right">' + b + '</b></div>'; }
+  function liburTxt(l) { l = vrRtoLibur(l); return l.length ? l.map(function (x) { return HR[x]; }).join(', ') : 'tidak ada'; }
+  function daftar(t) { return String(t || '').split(/[;\n]/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function poin(j, t) { var L = daftar(t); return L.length ? '<div><b class="small">' + j + '</b><ul class="small" style="margin:4px 0 0;padding-left:18px">' + L.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : ''; }
+  function bar(p) { return '<div style="height:10px;border-radius:99px;background:var(--g100);overflow:hidden" role="progressbar" aria-valuenow="' + p + '" aria-valuemin="0" aria-valuemax="100"><span style="display:block;height:100%;width:' + p + '%;background:var(--g600);border-radius:99px"></span></div>'; }
+  function harga(p) { return p.siap ? (p.harian ? rp(p.harian) + '/hari' : rp(p.bulanan) + '/bulan') : 'Harga menyusul'; }
+  function chips(L, sel, attr) { return '<div class="chips">' + L.map(function (t) { return '<button class="chip" ' + attr + '="' + t[0] + '" aria-pressed="' + (sel === t[0]) + '">' + t[1] + (t[2] ? '<span class="n">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div>'; }
+  function galeri(L) { return L.length ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + L.map(function (f, i) { return '<button type="button" data-gal="' + esc(L.join('|')) + '" data-gi="' + i + '" style="border:0;padding:0;background:none" aria-label="Lihat foto"><img src="' + esc(V.imgUrl(f)) + '" alt="" style="width:62px;height:62px;object-fit:cover;border-radius:10px"></button>'; }).join('') + '</div>' : ''; }
+  function bindGal(el) { el.querySelectorAll('[data-gal]').forEach(function (b) { b.onclick = function () { V.zoomGallery(b.dataset.gal.split('|').map(function (x) { return V.imgUrl(x); }), Number(b.dataset.gi)); }; }); }
+  function fotoInput(el, id, maks, L) {
+    var box = el.querySelector('#' + id);
+    (function draw() {
+      box.innerHTML = '<div class="row" style="gap:6px;flex-wrap:wrap">' + L.map(function (f) { return '<img src="' + esc(V.imgUrl(f)) + '" alt="" style="width:62px;height:62px;object-fit:cover;border-radius:10px">'; }).join('') + '<button type="button" class="btn sm soft">' + ic('cam') + ' ' + (L.length ? 'Ganti foto' : 'Pilih foto') + '</button></div>';
+      box.querySelector('button').onclick = function () { V.pickPhotos(maks).then(function (r) { if (r.length) { L.splice.apply(L, [0, L.length].concat(r)); draw(); } }); };
+    })();
+  }
+
+  /* Isi kontrak, dipakai pembeli dan pengelola */
+  function kontrakIsi(k) {
+    var h = k.hitung;
+    return '<div class="card stack">' + baris('Nomor kontrak', esc(k.id)) + baris('Pembeli', esc(k.nama)) + baris('Kendaraan', esc(k.kendaraan) + (k.unit && k.unit.tnkb ? '<br>' + esc(k.unit.tnkb) : '')) +
+      baris('Setoran', rp(k.setoran) + per(k.bayar)) + baris('Jumlah setoran', h.jumlah.toLocaleString('id-ID') + ' kali (' + k.tenor + ' bulan)') + (k.bayar === 'harian' ? baris('Libur setoran', liburTxt(k.libur)) : '') + baris('Total setoran', rp(h.total)) +
+      baris('Deposit', k.deposit ? rp(k.deposit) + '<br><span class="xs muted">' + VR_RTO_DEPOSIT[k.deposit_sifat] + '</span>' : 'tidak ada') + baris('Harga beli akhir', k.harga_akhir ? rp(k.harga_akhir) : 'tidak ada') +
+      baris('Batas bayar', 'pukul 21.00 WIB') + baris('Mulai ditinjau', 'telat ' + k.toleransi + ' hari') + (k.cek_hari ? baris('Cek unit', 'tiap ' + k.cek_hari + ' hari') : '') +
+      '<hr>' + poin('Sudah termasuk', k.termasuk) + poin('Ditanggung pembeli', k.tanggungan) + '<div class="small"><b>Kepemilikan.</b> Kendaraan tetap milik Vast Travel sampai seluruh kewajiban lunas. Setelah itu BPKB dan balik nama diproses.</div>' +
+      '<div class="small"><b>Bila berhenti di tengah jalan.</b> <span style="white-space:pre-line">' + esc(k.ketentuan_berhenti) + '</span></div>' + (k.ketentuan ? '<div class="small"><b>Ketentuan lain.</b> <span style="white-space:pre-line">' + esc(k.ketentuan) + '</span></div>' : '') +
+      (k.setuju_waktu ? '<div class="note small">Disetujui oleh ' + esc(k.setuju_nama) + ', ' + esc(V.waktu(k.setuju_waktu)) + '.</div>' : '') + '</div>';
+  }
+  function progres(k) {
+    var h = k.hitung; if (!k.mulai) return '';
+    return '<div class="stack" style="gap:6px"><div class="row between small"><b>' + h.persen.toLocaleString('id-ID') + '% menuju milik ' + (k.peran ? 'pembeli' : 'Anda') + '</b><span class="muted">' + h.lunas_ke.toLocaleString('id-ID') + ' dari ' + h.jumlah.toLocaleString('id-ID') + '</span></div>' + bar(h.persen) +
+      baris('Sudah dibayar', rp(h.dibayar)) + baris('Sisa kewajiban', rp(h.sisa)) + (h.berikut ? baris('Tagihan berikutnya', V.tgl(h.berikut, true)) : '') + (h.perkiraan_lunas && k.status === 'aktif' ? baris('Perkiraan lunas', V.tgl(h.perkiraan_lunas)) : '') + (h.akhir_sisa ? baris('Harga beli akhir', rp(h.akhir_sisa)) : '') + '</div>';
+  }
+
+  /* ================= PEMBELI: Sewa (customer / driver) & Mitra (driver) =================
+     o: { auths: function () -> [{peran, ...auth}], login: function (peran), jenis: 'katalog'|'saya' } */
+  function panel(box, o) {
+    var S = { kat: null, saya: [], tab: o.tab || 'katalog', f: '', muat: false };
+    function hidup() { return document.body.contains(box); }
+    function muat() {
+      var A = o.auths();
+      return Promise.all([V.api('rtoKatalog', {})].concat(A.map(function (a) { return V.api('rtoSaya', a).then(function (d) { d.auth = a; return d; }).catch(function (e) { return { gagal: e.message, auth: a, ajuan: [], kontrak: [], bayar: [], cek: [] }; }); }))).then(function (r) {
+        S.kat = r[0]; S.saya = r.slice(1); if (o.siap) o.siap(S); if (hidup()) draw();
+      }).catch(function (e) { if (hidup()) { box.innerHTML = '<div class="empty"><b>Gagal memuat</b>' + esc(e.message) + '</div><button class="btn block" id="rt-ul">Coba lagi</button>'; box.querySelector('#rt-ul').onclick = muat; } });
+    }
+    function ganti(d, a) { d.auth = a; S.saya = S.saya.map(function (x) { return x.auth === a ? d : x; }); if (o.siap) o.siap(S); draw(); }
+    function boleh(p, a) { return p.untuk === 'semua' || p.untuk === a.peran; }
+    function draw() {
+      var nK = S.saya.reduce(function (t, x) { return t + x.kontrak.length; }, 0), nA = S.saya.reduce(function (t, x) { return t + x.ajuan.length; }, 0);
+      box.innerHTML = chips([['katalog', 'Pilih kendaraan'], ['saya', 'RTO saya', nK || nA]], S.tab, 'data-rt') + '<div class="stack" style="margin-top:12px">' + (S.tab === 'katalog' ? vKatalog() : vSaya()) + '</div>';
+      box.querySelectorAll('[data-rt]').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.rt; draw(); }; });
+      box.querySelectorAll('[data-rf]').forEach(function (b) { b.onclick = function () { S.f = b.dataset.rf; draw(); }; });
+      box.querySelectorAll('[data-rp]').forEach(function (b) { b.onclick = function () { detail(S.kat.produk.filter(function (p) { return p.id === b.dataset.rp; })[0]); }; });
+      box.querySelectorAll('[data-rl]').forEach(function (b) { b.onclick = function () { o.login(b.dataset.rl); }; });
+      bindSaya(); bindGal(box);
+    }
+    function vKatalog() {
+      var K = S.kat;
+      if (!K.aktif || !K.produk.length) return '<div class="empty"><b>Belum ada kendaraan RTO</b>Program ini segera dibuka. Pantau Instagram @vast.travel.</div>';
+      var j = {}; K.produk.forEach(function (p) { j[p.jenis] = p.jenis_label; }); var kj = Object.keys(j), L = K.produk.filter(function (p) { return !S.f || p.jenis === S.f; });
+      return '<div class="small muted">Pakai sekarang, bayar bertahap, kendaraan jadi milik Anda setelah lunas.</div>' + (kj.length > 1 ? chips([['', 'Semua']].concat(kj.map(function (x) { return [x, j[x]]; })), S.f, 'data-rf') : '') +
+        '<div class="grid">' + L.map(function (p) {
+          return '<button class="unit" data-rp="' + esc(p.id) + '">' + foto(p.foto, '100%', 96) + '<div class="nm">' + esc(p.merk + ' ' + p.model) + '</div><div class="meta"><span>' + esc(p.jenis_label) + '</span>·<span>' + esc(p.energi_label) + '</span></div><div class="pr num">' + harga(p) + '</div><div class="xs muted">' + (p.tenor ? p.tenor + ' bulan · ' : '') + (p.stok ? p.stok + ' unit siap' : 'unit dipesan dulu') + '</div></button>'; }).join('') + '</div>';
+    }
+    function detail(p) {
+      var by = p.harian ? 'harian' : 'bulanan';
+      V.sheet('<h2>' + esc(p.merk + ' ' + p.model) + '</h2>' + foto(p.foto, '100%', 170) + '<div class="small muted">' + [p.jenis_label, p.energi_label, p.tahun, p.warna].filter(Boolean).map(esc).join(' · ') + '</div>' + (p.info ? '<div class="small" style="white-space:pre-line">' + esc(p.info) + '</div>' : '') +
+        '<div id="rs-box"></div>' + poin('Sudah termasuk', p.termasuk) + poin('Ditanggung pembeli', p.tanggungan) + poin('Syarat', p.syarat) + '<button class="btn go block" id="rs-go">' + (p.siap ? 'Ajukan RTO' : 'Daftar minat') + '</button>', function (el) {
+        function sim() {
+          var bx = el.querySelector('#rs-box'); if (!p.siap) { bx.innerHTML = '<div class="note info"><b>Harga menyusul.</b> Daftar minat dulu, pengelola mengabari setelah harga ditetapkan.</div>'; return; }
+          var n = vrRtoJumlah(by, p.tenor, by === 'harian' ? p.libur : ''), st = p[by], tot = n * st;
+          bx.innerHTML = '<div class="card stack"><h3>Simulasi</h3>' + (p.harian && p.bulanan ? chips([['harian', 'Setoran harian'], ['bulanan', 'Setoran bulanan']], by, 'data-sb') : '') + baris('Setoran', rp(st) + per(by)) + baris('Lama', p.tenor + ' bulan (' + n.toLocaleString('id-ID') + ' setoran)') +
+            (by === 'harian' && p.libur ? baris('Libur setoran', liburTxt(p.libur)) : '') + baris('Total setoran', rp(tot)) + (p.deposit ? baris('Deposit di awal', rp(p.deposit) + '<br><span class="xs muted">' + VR_RTO_DEPOSIT[p.deposit_sifat] + '</span>') : '') + (p.harga_akhir ? baris('Harga beli akhir', rp(p.harga_akhir)) : '') +
+            (p.harga ? baris('Harga kendaraan (tunai)', rp(p.harga)) : '') + baris('Jadi milik Anda', '± ' + V.tgl(vrAddMonths(S.kat.hari_ini, p.tenor))) +
+            '<label class="f">Hitung sisa penghasilan <span class="hint">penghasilan bersih per ' + (by === 'harian' ? 'hari' : 'bulan') + '</span><input id="rs-in" type="number" inputmode="numeric" placeholder="Rp"></label><div class="small" id="rs-out"></div><div class="xs muted">Simulasi, bukan kontrak. Angka final tertulis di kontrak.</div></div>';
+          bx.querySelectorAll('[data-sb]').forEach(function (b) { b.onclick = function () { by = b.dataset.sb; sim(); }; });
+          bx.querySelector('#rs-in').oninput = function () { var v = Number(this.value) || 0, s = v - st; bx.querySelector('#rs-out').innerHTML = !v ? '' : s >= 0 ? 'Sisa setelah setoran: <b class="num">' + rp(s) + per(by) + '</b>' : '<b style="color:var(--red)">Kurang ' + rp(-s) + per(by) + '. Setoran ini melebihi penghasilan Anda.</b>'; };
+        }
+        sim(); el.querySelector('#rs-go').onclick = function () { ajukan(p, by); };
+      });
+    }
+    function ajukan(p, by) {
+      var A = o.auths().filter(function (a) { return boleh(p, a); });
+      if (!A.length) {
+        return V.sheet('<h2>Masuk dulu</h2><div class="small muted">Pengajuan RTO memakai akun yang identitasnya sudah diverifikasi.</div>' + (p.untuk !== 'mitra' ? '<button class="btn block" data-ml="customer">Untuk pribadi: masuk / daftar member</button>' : '') + (p.untuk !== 'customer' ? '<button class="btn soft block" data-ml="mitra">Untuk driver online: masuk akun driver</button>' : ''), function (el) {
+          el.querySelectorAll('[data-ml]').forEach(function (b) { b.onclick = function () { V.closeSheet(); o.login(b.dataset.ml); }; });
+        });
+      }
+      V.sheet('<h2>' + (p.siap ? 'Ajukan RTO' : 'Daftar minat') + '</h2><div class="small"><b>' + esc(p.merk + ' ' + p.model) + '</b>' + (p.siap ? ' · ' + rp(p[by]) + per(by) : '') + '</div>' + (A.length > 1 ? '<label class="f">Ajukan sebagai<select id="ra-s">' + A.map(function (a, i) { return '<option value="' + i + '">' + (a.peran === 'mitra' ? 'Driver online' : 'Pemakaian pribadi') + '</option>'; }).join('') + '</select></label>' : '') +
+        '<label class="f">Pekerjaan<input id="ra-k" maxlength="80" placeholder="Mis. karyawan swasta, driver GoCar"></label><label class="f">Penghasilan rata-rata per bulan (Rp)<input id="ra-p" type="number" inputmode="numeric"></label><label class="f">Catatan <span class="hint">opsional</span><textarea id="ra-c" maxlength="300"></textarea></label>' +
+        '<label class="row" style="gap:8px;align-items:flex-start;font-size:13px"><input type="checkbox" id="ra-o" style="margin-top:3px"><span>Data di atas benar. Saya setuju pengelola memakainya untuk menilai pengajuan ini.</span></label><button class="btn go block" id="ra-go">Kirim</button><div class="xs muted">Belum ada pembayaran pada tahap ini.</div>', function (el) {
+        el.querySelector('#ra-go').onclick = function () {
+          var g = this, a = A[Number(val(el, 'ra-s')) || 0]; V.busy(g, true, 'Mengirim...');
+          V.api('rtoAjukan', Object.assign({ produk_id: p.id, bayar: by, pekerjaan: val(el, 'ra-k'), penghasilan: val(el, 'ra-p'), catatan: val(el, 'ra-c'), setuju: val(el, 'ra-o') }, a)).then(function (d) {
+            V.closeSheet(); V.toast('Pengajuan terkirim.'); S.tab = 'saya'; var x = S.saya.filter(function (y) { return y.auth.peran === a.peran; })[0]; if (x) ganti(d, x.auth); else muat();
+          }).catch(function (e) { V.busy(g, false); err(e); });
+        };
+      });
+    }
+    function vSaya() {
+      if (!S.saya.length) return '<div class="card stack"><b>Masuk untuk melihat RTO Anda</b><button class="btn block" data-rl="customer">Masuk member</button><button class="btn soft block" data-rl="mitra">Masuk akun driver</button></div>';
+      var h = '';
+      S.saya.forEach(function (x, xi) {
+        if (x.gagal) { h += '<div class="note warn small">' + esc(x.gagal) + '</div>'; return; }
+        x.kontrak.forEach(function (k) { h += kartu(k, x, xi); });
+        x.ajuan.filter(function (a) { return a.status !== 'kontrak'; }).forEach(function (a) {
+          h += '<div class="card stack"><div class="row">' + foto(a.foto, '72px', 50) + '<div class="grow"><b>' + esc(a.kendaraan) + '</b><div class="xs muted">Pengajuan ' + esc(a.id) + ' · ' + esc(V.waktu(a.waktu)) + '</div></div>' + tag(AS, a.status) + '</div>' + (a.alasan ? '<div class="small">Catatan pengelola: ' + esc(a.alasan) + '</div>' : '') +
+            (['baru', 'ditinjau', 'disetujui'].indexOf(a.status) >= 0 ? '<button class="btn sm ghost" data-ab="' + esc(a.id) + '" data-x="' + xi + '">Batalkan pengajuan</button>' : '') + '</div>';
+        });
+      });
+      return h || '<div class="empty"><b>Belum ada pengajuan</b>Pilih kendaraan lalu ajukan RTO.</div>';
+    }
+    function kartu(k, x, xi) {
+      var h = k.hitung, d = ' data-k="' + esc(k.id) + '" data-x="' + xi + '"', B = [], v = Object.assign({}, k, { peran: '' });
+      var t = '<div class="card stack"><div class="row">' + foto(k.foto, '72px', 50) + '<div class="grow"><b>' + esc(k.kendaraan) + '</b><div class="xs muted">' + esc((k.unit && k.unit.tnkb ? k.unit.tnkb + ' · ' : '') + k.id) + '</div></div>' + tag(KS, k.status) + '</div>';
+      if (k.status === 'setuju') { t += '<div class="note info">Kontrak sudah siap. Baca seluruh isinya sebelum menyetujui.</div>'; B.push('<button class="btn sm" data-ra="setuju"' + d + '>Baca & setujui kontrak</button>'); }
+      else B.push('<button class="btn sm ghost" data-ra="isi"' + d + '>Isi kontrak</button>');
+      if (k.status === 'deposit') { var sd = k.deposit - h.deposit_masuk - h.tunggu.deposit; t += '<div class="note warn"><b>Deposit ' + rp(k.deposit) + '</b> ' + (sd > 0 ? 'perlu dibayar sebelum serah terima.' : 'sedang diverifikasi pengelola.') + '</div>'; if (sd > 0) B.push('<button class="btn sm" data-ra="bayar"' + d + '>Bayar deposit</button>'); }
+      if (k.status === 'siap') t += '<div class="note info">Pengelola sedang mengatur jadwal serah terima.</div>';
+      if (h.telat && (k.status === 'aktif' || k.status === 'dihentikan')) t += '<div class="note warn"><b>Telat ' + h.telat + ' hari.</b> Belum dibayar ' + rp(h.tunggak) + '.' + (k.jeda && k.jeda >= x.hari_ini ? ' Kelonggaran sampai ' + V.tgl(k.jeda) + '.' : '') + '</div>';
+      t += progres(v);
+      if (h.tunggu_n && k.status !== 'deposit') t += '<div class="small muted">' + h.tunggu_n + ' pembayaran menunggu verifikasi.</div>';
+      if (k.status === 'aktif') {
+        B.push('<button class="btn sm" data-ra="bayar"' + d + '>' + (h.sisa > 0 ? 'Bayar setoran' : 'Bayar harga akhir') + '</button>');
+        if (k.cek_hari) { if (h.cek_telat) t += '<div class="note warn small">Waktunya cek unit. Kirim foto kondisi dan odometer.</div>'; else t += '<div class="xs muted">Cek unit berikutnya ' + V.tgl(h.cek_berikut) + '</div>'; B.push('<button class="btn sm soft" data-ra="cek"' + d + '>Cek unit</button>'); }
+        if (k.peran === 'mitra' && o.shift) B.push('<button class="btn sm ' + (k.online ? 'warn' : 'soft') + '" data-ra="shift"' + d + '>' + (k.online ? 'Selesai shift' : 'Mulai shift & bagikan lokasi') + '</button>');
+      }
+      if (k.status === 'dihentikan') { t += '<div class="small">' + esc(k.alasan) + (k.kembali ? '. Uang kembali ' + rp(k.kembali) : '') + '</div>'; if (h.tunggak - h.tunggu.setoran > 0) B.push('<button class="btn sm" data-ra="bayar"' + d + '>Bayar sisa tagihan</button>'); }
+      if (k.status === 'milik') t += '<div class="note"><b>Kendaraan ini resmi milik Anda</b> sejak ' + V.tgl(k.balik_nama) + '.</div>';
+      if (x.bayar.some(function (b) { return b.kontrak_id === k.id; }) || x.cek.some(function (c) { return c.kontrak_id === k.id; })) B.push('<button class="btn sm ghost" data-ra="riwayat"' + d + '>Riwayat</button>');
+      return t + '<div class="row-btn">' + B.join('') + '</div></div>';
+    }
+    function bindSaya() {
+      box.querySelectorAll('[data-ab]').forEach(function (b) { b.onclick = function () { V.confirm('Batalkan pengajuan ini?', 'Ya, batalkan').then(function (y) { if (!y) return; var a = S.saya[b.dataset.x].auth; V.api('rtoBatalAjuan', Object.assign({ ajuan_id: b.dataset.ab }, a)).then(function (d) { ganti(d, a); }).catch(err); }); }; });
+      box.querySelectorAll('[data-ra]').forEach(function (b) {
+        b.onclick = function () {
+          var x = S.saya[b.dataset.x], k = x.kontrak.filter(function (z) { return z.id === b.dataset.k; })[0];
+          ({ isi: function () { V.sheet('<h2>Kontrak RTO</h2>' + kontrakIsi(k)); }, setuju: setuju, bayar: bayar, cek: cek, riwayat: riwayat, shift: function () {
+            V.busy(b, true); var mulai = !k.online;
+            V.api('rtoShift', Object.assign({ kontrak_id: k.id, aksi: mulai ? 'mulai' : 'selesai' }, x.auth)).then(function (d) { o.shift(mulai, k); ganti(d, x.auth); V.toast(mulai ? 'Shift dimulai. Lokasi dibagikan ke pengelola.' : 'Shift selesai.'); }).catch(function (e) { V.busy(b, false); err(e); });
+          } })[b.dataset.ra](k, x);
+        };
+      });
+    }
+    function kirim(g, aksi, req, x, pesan) { V.busy(g, true, 'Mengirim...'); V.api(aksi, Object.assign(req, x.auth)).then(function (d) { V.closeSheet(); V.toast(pesan); ganti(d, x.auth); }).catch(function (e) { V.busy(g, false); err(e); }); }
+    function setuju(k, x) {
+      V.sheet('<h2>Baca kontrak RTO</h2>' + kontrakIsi(k) + '<label class="row" style="gap:8px;align-items:flex-start;font-size:13px"><input type="checkbox" id="rk-o" style="margin-top:3px"><span>Saya sudah membaca dan menyetujui seluruh isi kontrak ini.</span></label><label class="f">Tulis nama lengkap Anda<input id="rk-n" autocomplete="off" placeholder="' + esc(k.nama) + '"></label><button class="btn go block" id="rk-go">Setujui kontrak</button>', function (el) {
+        el.querySelector('#rk-go').onclick = function () { kirim(this, 'rtoSetuju', { kontrak_id: k.id, setuju: val(el, 'rk-o'), nama: val(el, 'rk-n') }, x, 'Kontrak disetujui.'); };
+      });
+    }
+    function bayar(k, x) {
+      var h = k.hitung, jenis = k.status === 'deposit' ? 'deposit' : h.sisa > 0 || k.status === 'dihentikan' ? 'setoran' : 'akhir', maks = jenis === 'deposit' ? k.deposit - h.deposit_masuk - h.tunggu.deposit : jenis === 'akhir' ? h.akhir_sisa - h.tunggu.akhir : (k.status === 'dihentikan' ? h.tunggak : h.sisa) - h.tunggu.setoran;
+      if (maks <= 0) return V.toast('Pembayaran Anda masih menunggu verifikasi.');
+      var tgk = Math.max(0, h.tunggak - h.tunggu.setoran), jml = jenis === 'setoran' ? Math.min(maks, tgk || k.setoran) : maks, met = '', L = [];
+      V.sheet('<h2>Bayar ' + JB[jenis].toLowerCase() + '</h2><div class="small muted">' + esc(k.kendaraan) + ' · ' + esc(k.id) + '</div><label class="f">Jumlah (Rp)<input id="rb-j" type="number" inputmode="numeric" value="' + jml + '"></label>' +
+        (jenis === 'setoran' ? '<div class="row-btn">' + (tgk ? '<button class="btn sm ghost" data-v="' + tgk + '">Lunasi tunggakan</button>' : '') + '<button class="btn sm ghost" data-v="' + Math.min(maks, k.setoran) + '">1 setoran</button>' + (k.bayar === 'harian' ? '<button class="btn sm ghost" data-v="' + Math.min(maks, k.setoran * 7) + '">7 setoran</button>' : '') + '</div>' : '') +
+        '<b class="small">Metode pembayaran</b><div id="rb-m"></div><b class="small">Bukti pembayaran</b><div id="rb-f"></div><button class="btn go block" id="rb-go">Kirim bukti</button><div class="xs muted">Dihitung setelah diverifikasi pengelola.</div>', function (el) {
+        var j = el.querySelector('#rb-j'), M = el.querySelector('#rb-m'), BY = x.app.bayar_semua || [];
+        function dm() { M.innerHTML = U.methodList(BY, met) + U.methodBox(BY, met, Number(j.value) || 0); M.querySelectorAll('[data-tm]').forEach(function (b) { b.onclick = function () { met = b.dataset.tm; dm(); }; }); U.bindCp(M); }
+        dm(); j.onchange = dm; el.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { j.value = b.dataset.v; dm(); }; }); fotoInput(el, 'rb-f', 1, L);
+        el.querySelector('#rb-go').onclick = function () { if (!met) return V.toast('Pilih metode pembayaran.', true); if (!L.length) return V.toast('Unggah foto bukti pembayaran.', true); kirim(this, 'rtoBayar', { kontrak_id: k.id, jenis: jenis, jumlah: j.value, metode: met, bukti: L[0] }, x, 'Bukti terkirim. Menunggu verifikasi.'); };
+      });
+    }
+    function cek(k, x) {
+      var L = [];
+      V.sheet('<h2>Cek unit</h2><div class="small muted">Foto bodi kendaraan dan angka odometer, minimal 2 dan maksimal 4 foto.</div><label class="f">Odometer (km)<input id="rc-o" type="number" inputmode="numeric"></label><div id="rc-f"></div><label class="f">Kondisi<select id="rc-k"><option value="baik">Baik</option><option value="masalah">Ada masalah</option></select></label><label class="f">Catatan <span class="hint">opsional</span><textarea id="rc-c" maxlength="300"></textarea></label><button class="btn go block" id="rc-go">Kirim</button>', function (el) {
+        fotoInput(el, 'rc-f', 4, L); el.querySelector('#rc-go').onclick = function () { if (L.length < 2) return V.toast('Unggah minimal 2 foto.', true); kirim(this, 'rtoCek', { kontrak_id: k.id, odometer: val(el, 'rc-o'), foto: L, kondisi: val(el, 'rc-k'), catatan: val(el, 'rc-c') }, x, 'Cek unit terkirim.'); };
+      });
+    }
+    function riwayat(k, x) {
+      function m(z) { return z.kontrak_id === k.id; }
+      V.sheet('<h2>Riwayat</h2><h3>Pembayaran</h3>' + (x.bayar.filter(m).map(bayarKartu).join('') || '<div class="small muted">Belum ada.</div>') + '<h3>Cek unit</h3>' + (x.cek.filter(m).map(cekKartu).join('') || '<div class="small muted">Belum ada.</div>'), bindGal);
+    }
+    box.innerHTML = '<div class="empty"><b>Memuat...</b></div>'; muat();
+    return { muat: muat, buka: function (t) { S.tab = t; if (S.kat) draw(); } };
+  }
+  function bayarKartu(b) { return '<div class="card stack" style="gap:6px"><div class="row between"><b class="num">' + rp(b.jumlah) + '</b>' + tag(BS, b.status) + '</div><div class="xs muted">' + JB[b.jenis] + ' · ' + esc(b.metode) + ' · ' + esc(V.tgl(b.tgl)) + (b.oleh === 'pengelola' ? ' · dicatat pengelola' : '') + '</div>' + (b.ket ? '<div class="small">' + esc(b.ket) + '</div>' : '') + galeri(b.bukti ? [b.bukti] : []) + '</div>'; }
+  function cekKartu(c) { return '<div class="card stack" style="gap:6px"><div class="row between"><b class="num">' + c.odometer.toLocaleString('id-ID') + ' km</b>' + tag(CS, c.status) + '</div><div class="xs muted">' + esc(V.tgl(c.tgl)) + ' · kondisi ' + (c.kondisi === 'masalah' ? '<b style="color:var(--red)">ada masalah</b>' : 'baik') + '</div>' + (c.catatan ? '<div class="small">' + esc(c.catatan) + '</div>' : '') + (c.balasan ? '<div class="small">Pengelola: ' + esc(c.balasan) + '</div>' : '') + galeri(c.foto) + '</div>'; }
+
+  /* ================= PENGELOLA / MONITOR ================= o: { pin, ro, sub, onSub, models: fn, reload } */
+  function admin(box, o) {
+    var S = { d: null, sub: o.sub || 'ringkas', f: '' }, ro = o.ro;
+    function muat() { V.api('rtoAdminData', { pin: o.pin }).then(function (d) { S.d = d; if (document.body.contains(box)) draw(); }).catch(function (e) { box.innerHTML = '<div class="empty"><b>Gagal memuat</b>' + esc(e.message) + '</div>'; }); }
+    function call(aksi, r, data) { return V.api('rtoAdmin', Object.assign({ pin: o.pin, aksi: aksi, data: data || {} }, r || {})).then(function (d) { S.d = d; draw(); if (o.reload) o.reload(); return d; }); }
+    function jalankan(g, aksi, r, data, pesan) { V.busy(g, true); return call(aksi, r, data).then(function () { V.closeSheet(); V.toast(pesan || 'Tersimpan.'); }).catch(function (e) { V.busy(g, false); err(e); }); }
+    function prod(id) { return S.d.produk.filter(function (p) { return p.id === id; })[0]; }
+    function kon(id) { return S.d.kontrak.filter(function (k) { return k.id === id; })[0]; }
+    function nm(k) { return k ? esc(k.nama) + ' · ' + esc(k.kendaraan) + (k.unit && k.unit.tnkb ? ' · ' + esc(k.unit.tnkb) : '') : '-'; }
+    function hit(L, st) { return L.filter(function (x) { return x.status === st; }).length; }
+    function draw() {
+      var d = S.d, T = [['ringkas', 'Ringkasan'], ['produk', 'Kendaraan', d.produk.length], ['ajuan', 'Pengajuan', hit(d.ajuan, 'baru')], ['kontrak', 'Kontrak', d.kontrak.filter(function (k) { return k.status === 'siap' || k.status === 'lunas' || k.hitung.tinjau; }).length], ['bayar', 'Pembayaran', hit(d.bayar, 'menunggu')], ['cek', 'Cek unit', hit(d.cek, 'menunggu')], ['stok', 'Stok unit', d.unit.length]];
+      box.innerHTML = chips(T, S.sub, 'data-rs') + '<div class="stack" style="margin-top:12px">' + ({ ringkas: vRingkas, produk: vProduk, ajuan: vAjuan, kontrak: vKontrak, bayar: vBayar, cek: vCek, stok: vStok })[S.sub]() + '</div>';
+      box.querySelectorAll('[data-rs]').forEach(function (b) { b.onclick = function () { S.sub = b.dataset.rs; S.f = ''; if (o.onSub) o.onSub(S.sub); draw(); }; });
+      box.querySelectorAll('[data-ff]').forEach(function (b) { b.onclick = function () { S.f = b.dataset.ff; draw(); }; });
+      bindGal(box); box.querySelectorAll('[data-do]').forEach(function (b) { b.onclick = function () { DO[b.dataset.do](b.dataset.id, b); }; });
+      box.querySelectorAll('[data-fit]').forEach(function (c) { c.onchange = function () { var n = {}; n['fitur_' + c.dataset.fit] = c.checked; c.disabled = true; V.api('adminPengaturan', { pin: o.pin, nilai: n }).then(function () { V.toast(c.checked ? 'Dinyalakan.' : 'Dimatikan.'); muat(); if (o.reload) o.reload(); }).catch(function (e) { c.checked = !c.checked; c.disabled = false; err(e); }); }; });
+    }
+    function tb(a, id, t, k) { return ro ? '' : '<button class="btn sm ' + (k || 'ghost') + '" data-do="' + a + '" data-id="' + esc(id || '') + '">' + t + '</button>'; }
+    function tile(v, k, c) { return '<div class="tile ' + (c || '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
+    function saklar(k, j, s, on) { return '<label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" data-fit="' + k + '"' + (on ? ' checked' : '') + (ro ? ' disabled' : '') + ' style="margin-top:4px"><span class="grow"><b>' + j + '</b><span class="xs muted" style="display:block">' + s + '</span></span></label>'; }
+    function vRingkas() {
+      var r = S.d.ringkas, F = S.d.fitur, T = S.d.kontrak.filter(function (k) { return k.hitung.tinjau; }), H = S.d.kontrak.filter(function (k) { return k.status === 'aktif' && k.hitung.persen >= 90; });
+      return '<div class="card stack">' + saklar('rto', 'Tampilkan RTO di aplikasi Sewa & Mitra', 'Katalog, simulasi, dan pengajuan. Belum ada uang masuk.', F.rto) + '<hr>' + saklar('rto_kontrak', 'Buka kontrak & setoran', 'Nyalakan setelah naskah kontrak diperiksa ahli hukum.', F.kontrak) + '</div>' +
+        '<div class="tiles">' + tile(r.aktif, 'Kontrak berjalan', 'hot') + tile(rp(r.tunggak), 'Total tunggakan', r.tunggak ? 'alert' : '') + tile(r.tinjau, 'Perlu ditinjau', r.tinjau ? 'alert' : '') + tile(r.hampir, 'Hampir lunas (90%+)') + tile(r.tersedia + ' / ' + r.unit, 'Unit tersedia / total') + (r.modal === undefined ? '' : tile(rp(r.modal), 'Modal pembelian unit') + tile(rp(r.masuk), 'Uang masuk') + tile(rp(Math.max(0, r.modal - r.masuk)), 'Modal belum kembali')) + '</div>' +
+        (T.length ? '<h3>Perlu ditinjau</h3>' + T.map(kKartu).join('') : '') + (H.length ? '<h3>Hampir lunas</h3>' + H.map(kKartu).join('') : '');
+    }
+    function vProduk() {
+      return (ro ? '' : '<div class="row-btn"><button class="btn" data-do="produk">' + ic('plus') + ' Tambah kendaraan</button><button class="btn soft" data-do="contoh">Isi contoh awal</button></div>') + (S.d.produk.length ? S.d.produk.map(function (p) {
+        return '<div class="card stack"><div class="row">' + foto(p.foto, '84px', 58) + '<div class="grow"><b>' + esc(p.merk + ' ' + p.model) + '</b><div class="xs muted">' + esc([p.jenis_label, p.energi_label, p.tahun, p.warna].filter(Boolean).join(' · ')) + '</div><div class="xs muted">' + ({ semua: 'Customer & mitra', customer: 'Khusus customer', mitra: 'Khusus mitra' })[p.untuk] + ' · stok ' + p.stok + '</div></div><span class="tag ' + (p.status === 'tampil' ? '' : 'wait') + '">' + (p.status === 'tampil' ? 'Tampil' : 'Tersembunyi') + '</span></div>' +
+          (p.siap ? baris('Setoran', [p.harian ? rp(p.harian) + '/hari' : '', p.bulanan ? rp(p.bulanan) + '/bulan' : ''].filter(Boolean).join('<br>')) + baris('Tenor', p.tenor + ' bulan') + baris('Total', [p.harian ? rp(p.harian * vrRtoJumlah('harian', p.tenor, p.libur)) + ' (harian)' : '', p.bulanan ? rp(p.bulanan * p.tenor) + ' (bulanan)' : ''].filter(Boolean).join('<br>')) + baris('Deposit', rp(p.deposit)) : '<div class="small muted">Harga menyusul (setoran atau tenor belum diisi).</div>') + (p.harga ? baris('Harga kendaraan', rp(p.harga) + (p.tampil_harga ? '' : ' <span class="xs muted">(tidak ditampilkan)</span>')) : '') +
+          '<div class="row-btn">' + tb('pstatus', p.id, p.status === 'tampil' ? 'Sembunyikan' : 'Tampilkan', p.status === 'tampil' ? 'ghost' : '') + tb('produk', p.id, 'Ubah') + tb('phapus', p.id, 'Hapus', 'warn') + '</div></div>'; }).join('') : '<div class="empty"><b>Belum ada kendaraan RTO</b>Tambahkan mobil, motor, truk, atau jenis lain.</div>');
+    }
+    function saring(L, F) { return chips([['', 'Semua']].concat(F.map(function (x) { return [x[0], x[1], hit(L, x[0])]; })), S.f, 'data-ff'); }
+    function lolos(L) { return S.f ? L.filter(function (x) { return x.status === S.f; }) : L; }
+    function vAjuan() {
+      var L = S.d.ajuan;
+      return saring(L, [['baru', 'Baru'], ['ditinjau', 'Ditinjau'], ['disetujui', 'Disetujui'], ['kontrak', 'Jadi kontrak'], ['ditolak', 'Ditolak']]) + (lolos(L).map(function (a) {
+        var p = prod(a.produk_id), st = p ? a.bayar === 'bulanan' ? p.bulanan : p.harian * 30 : 0, ps = st && a.penghasilan ? Math.round(st / a.penghasilan * 100) : 0;
+        return '<div class="card stack"><div class="row between"><b>' + esc(a.nama) + ' <span class="oid">' + esc(a.akun_id) + '</span></b>' + tag(AS, a.status) + '</div><div class="small">' + esc(a.kendaraan) + ' · setoran ' + a.bayar + ' · ' + (a.peran === 'mitra' ? 'driver online' : 'customer') + '</div>' + baris('Pekerjaan', esc(a.pekerjaan)) + baris('Penghasilan / bulan', rp(a.penghasilan)) + (ps ? baris('Setoran dibanding penghasilan', '<span' + (ps > 40 ? ' style="color:var(--red)"' : '') + '>' + ps + '%</span>') : '') +
+          '<div class="xs muted">' + esc(a.kota || '') + ' · ' + esc(V.waktu(a.waktu)) + '</div>' + (a.catatan ? '<div class="small">"' + esc(a.catatan) + '"</div>' : '') + (a.alasan ? '<div class="small">Catatan: ' + esc(a.alasan) + '</div>' : '') +
+          '<div class="row-btn">' + (['baru', 'ditinjau'].indexOf(a.status) >= 0 ? (a.status === 'baru' ? tb('atinjau', a.id, 'Tinjau') : '') + tb('aok', a.id, 'Setujui', 'soft') + tb('atolak', a.id, 'Tolak', 'warn') : '') + (a.status === 'disetujui' ? tb('kontrak', a.id, 'Buat kontrak', '') + tb('atolak', a.id, 'Tolak', 'warn') : '') + (ro ? '' : V.waBtn(V.wa(a.wa, 'Halo ' + a.nama + ', kami dari Vast Travel mengenai pengajuan RTO ' + a.kendaraan + '.'), 'WhatsApp', 'sm')) + '</div></div>'; }).join('') || '<div class="empty"><b>Tidak ada pengajuan</b></div>');
+    }
+    function kKartu(k) {
+      var h = k.hitung;
+      return '<div class="card stack"><div class="row between"><b>' + esc(k.nama) + ' <span class="oid">' + esc(k.id) + '</span></b>' + tag(KS, k.status) + '</div><div class="small">' + esc(k.kendaraan) + (k.unit && k.unit.tnkb ? ' · ' + esc(k.unit.tnkb) : '') + ' · ' + rp(k.setoran) + per(k.bayar) + '</div>' + (h.tinjau ? '<div class="note" style="background:var(--red-soft);color:var(--red)"><b>Perlu ditinjau: telat ' + h.telat + ' hari.</b> Tunggakan ' + rp(h.tunggak) + '. Penarikan hanya lewat keputusan Anda dan ketentuan kontrak.</div>' : h.telat ? '<div class="note warn small"><b>Telat ' + h.telat + ' hari</b>, tunggakan ' + rp(h.tunggak) + (k.jeda >= S.d.hari_ini && k.jeda ? ', kelonggaran sampai ' + V.tgl(k.jeda) : '') + '.</div>' : '') +
+        progres(k) + (k.harga_beli === undefined ? '' : '<hr>' + baris('Harga beli unit', rp(k.harga_beli)) + baris('Uang masuk', rp(k.masuk)) + baris('Modal belum kembali', rp(Math.max(0, k.harga_beli - k.masuk))) + (k.status === 'dihentikan' ? '' : baris('Rencana margin kotor', rp(k.margin_rencana)))) + (h.cek_telat ? '<div class="small" style="color:var(--amber)">Cek unit lewat jadwal (' + V.tgl(h.cek_berikut) + ')</div>' : '') + (k.alasan ? '<div class="small">' + esc(k.alasan) + (k.kembali ? ' · uang kembali ' + rp(k.kembali) : '') + '</div>' : '') +
+        '<div class="row-btn"><button class="btn sm ghost" data-do="isi" data-id="' + esc(k.id) + '">Isi kontrak</button>' + (['deposit', 'aktif'].indexOf(k.status) >= 0 || (k.status === 'dihentikan' && h.tunggak) ? tb('catat', k.id, 'Catat bayar', 'soft') : '') + (k.status === 'siap' ? tb('mulai', k.id, 'Serah terima & mulai', '') : '') + (['setuju', 'deposit', 'siap'].indexOf(k.status) >= 0 ? tb('kbatal', k.id, 'Batalkan', 'warn') : '') + (k.status === 'aktif' ? (h.telat ? tb('jeda', k.id, 'Beri kelonggaran') : '') + tb('henti', k.id, 'Hentikan', 'warn') : '') +
+        (k.deposit_status === 'harus_kembali' || (k.deposit_sifat === 'kembali' && k.deposit_status === 'ditahan' && k.status === 'lunas') ? tb('kembali', k.id, 'Dana sudah dikembalikan', 'soft') : '') + (k.status === 'lunas' ? tb('milik', k.id, 'BPKB & balik nama selesai', '') : '') + (ro ? '' : V.waBtn(V.wa(k.wa, 'Halo ' + k.nama + ', kami dari Vast Travel mengenai kontrak RTO ' + k.id + ' (' + k.kendaraan + ').'), 'WhatsApp', 'sm')) + '</div></div>';
+    }
+    function vKontrak() { var L = S.d.kontrak; return saring(L, [['aktif', 'Berjalan'], ['setuju', 'Menunggu setuju'], ['deposit', 'Menunggu deposit'], ['siap', 'Siap serah terima'], ['lunas', 'Lunas'], ['milik', 'Milik pembeli'], ['dihentikan', 'Dihentikan']]) + (lolos(L).map(kKartu).join('') || '<div class="empty"><b>Belum ada kontrak</b>Kontrak dibuat dari pengajuan yang disetujui.</div>'); }
+    function vBayar() { var L = S.d.bayar; return saring(L, [['menunggu', 'Menunggu'], ['ok', 'Diterima'], ['tolak', 'Ditolak']]) + (lolos(L).slice(0, 100).map(function (b) { return '<div class="stack" style="gap:4px"><div class="xs muted">' + nm(kon(b.kontrak_id)) + '</div>' + bayarKartu(b) + (b.status === 'menunggu' && !ro ? '<div class="row-btn">' + tb('bok', b.id, 'Dana masuk, terima', '') + tb('btolak', b.id, 'Tolak', 'warn') + '</div>' : '') + '</div>'; }).join('') || '<div class="empty"><b>Tidak ada pembayaran</b></div>'); }
+    function vCek() { var L = S.d.cek; return saring(L, [['menunggu', 'Menunggu'], ['ok', 'Diterima'], ['tolak', 'Diulang']]) + (lolos(L).slice(0, 100).map(function (c) { return '<div class="stack" style="gap:4px"><div class="xs muted">' + nm(kon(c.kontrak_id)) + '</div>' + cekKartu(c) + (c.status === 'menunggu' && !ro ? '<div class="row-btn">' + tb('cok', c.id, 'Terima', '') + tb('ctolak', c.id, 'Minta ulang', 'warn') + '</div>' : '') + '</div>'; }).join('') || '<div class="empty"><b>Belum ada cek unit</b></div>'); }
+    var UST = { tersedia: ['', 'Tersedia'], dipesan: ['wait', 'Dipesan'], kontrak: ['', 'Dalam kontrak'], milik: ['', 'Milik pembeli'] };
+    function vStok() {
+      return '<div class="note small">Stok di sini milik Vast Travel khusus RTO. Unit tidak tampil di sewa harian maupun pilihan driver online.</div>' + (ro ? '' : '<button class="btn block" data-do="unit">' + ic('plus') + ' Tambah unit stok</button>') + (S.d.unit.map(function (u) {
+        var p = prod(u.produk_id);
+        return '<div class="card stack"><div class="row between"><b>' + esc(p ? p.merk + ' ' + p.model : '-') + '</b>' + tag(UST, u.status) + '</div>' + baris('Nomor polisi', esc(u.tnkb || 'belum ada')) + (u.rangka ? baris('Nomor rangka', esc(u.rangka)) : '') + (u.warna || u.tahun ? baris('Warna / tahun', esc([u.warna, u.tahun].filter(Boolean).join(' / '))) : '') + (u.harga_beli === undefined ? '' : baris('Harga beli', rp(u.harga_beli))) + (u.tgl_beli ? baris('Tanggal beli', V.tgl(u.tgl_beli)) : '') + (u.bpkb ? baris('BPKB', esc(u.bpkb)) : '') + (u.catatan ? '<div class="small">' + esc(u.catatan) + '</div>' : '') +
+          '<div class="row-btn">' + (u.status === 'milik' ? '' : tb('unit', u.id, 'Ubah')) + (u.status === 'tersedia' ? tb('uhapus', u.id, 'Hapus', 'warn') : '') + '</div></div>'; }).join('') || '<div class="empty"><b>Belum ada unit stok</b></div>');
+    }
+    function f(l, id, v, ex, h) { return '<label class="f">' + l + (h ? ' <span class="hint">' + h + '</span>' : '') + '<input id="' + id + '" value="' + esc(v === undefined || v === null ? '' : v) + '" ' + (ex || '') + '></label>'; }
+    function a(l, id, v, h) { return '<label class="f">' + l + (h ? ' <span class="hint">' + h + '</span>' : '') + '<textarea id="' + id + '">' + esc(v || '') + '</textarea></label>'; }
+    function s(l, id, O, v) { return '<label class="f">' + l + '<select id="' + id + '">' + O.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>'; }
+    function dua(x, y) { return '<div class="row" style="gap:10px;align-items:flex-end"><div class="grow">' + x + '</div><div class="grow">' + y + '</div></div>'; }
+    function ob(m) { return Object.keys(m).map(function (k) { return [k, m[k]]; }); }
+    function lib(v) { var L = vrRtoLibur(v); return '<div class="f"><span>Hari libur setoran <span class="hint">khusus setoran harian</span></span><div class="row" style="flex-wrap:wrap;gap:10px;font-weight:500">' + HR.map(function (n, i) { return '<label class="row" style="gap:5px"><input type="checkbox" data-lb="' + i + '"' + (L.indexOf(i) >= 0 ? ' checked' : '') + ' style="width:auto;min-height:0"> ' + n + '</label>'; }).join('') + '</div></div>'; }
+    function libVal(el) { return Array.prototype.map.call(el.querySelectorAll('[data-lb]:checked'), function (x) { return x.dataset.lb; }).join(','); }
+    var N = 'type="number" inputmode="numeric" min="0"';
+    function tanya(j, l, t, aksi, r, kunci, tetap, wajib) { V.sheet('<h2>' + j + '</h2>' + a(l, 'tq', '') + '<button class="btn warn block" id="tq-go">' + t + '</button>', function (el) { el.querySelector('#tq-go').onclick = function () { var x = Object.assign({}, tetap); x[kunci] = val(el, 'tq'); if (wajib && !x[kunci].trim()) return V.toast('Isi dulu alasannya.', true); jalankan(this, aksi, r, x); }; }); }
+    function langsung(b, aksi, r, data, q, y) { (q ? V.confirm(q, y) : Promise.resolve(true)).then(function (z) { if (!z) return; V.busy(b, true); call(aksi, r, data).then(function () { V.toast('Tersimpan.'); }).catch(function (e) { V.busy(b, false); err(e); }); }); }
+    var DO = {
+      contoh: function (_, b) { langsung(b, 'contoh', {}, {}, 'Tambahkan contoh Limo Green, VF e34, VF MPV 7, dan ALVA N3? Semua tersembunyi sampai Anda menampilkannya.', 'Tambahkan'); },
+      pstatus: function (id, b) { langsung(b, 'produk_status', { id: id }, { status: prod(id).status === 'tampil' ? 'sembunyi' : 'tampil' }); },
+      phapus: function (id, b) { langsung(b, 'produk_hapus', { id: id }, {}, 'Hapus kendaraan ini dari RTO?', 'Hapus'); },
+      uhapus: function (id, b) { langsung(b, 'unit_hapus', { id: id }, {}, 'Hapus unit stok ini?', 'Hapus'); },
+      atinjau: function (id, b) { langsung(b, 'ajuan', { ajuan_id: id }, { status: 'ditinjau' }); },
+      aok: function (id, b) { langsung(b, 'ajuan', { ajuan_id: id }, { status: 'disetujui' }, 'Setujui pengajuan ini? Kontrak dibuat pada langkah berikutnya.', 'Setujui'); },
+      atolak: function (id) { tanya('Tolak pengajuan', 'Alasan (dibaca pemohon)', 'Tolak', 'ajuan', { ajuan_id: id }, 'alasan', { status: 'ditolak' }, true); },
+      bok: function (id, b) { langsung(b, 'verif', { bayar_id: id }, { ok: true }, 'Dana sudah benar-benar masuk?', 'Ya, terima'); },
+      btolak: function (id) { tanya('Tolak pembayaran', 'Alasan', 'Tolak', 'verif', { bayar_id: id }, 'ket', { ok: false }, true); },
+      cok: function (id, b) { langsung(b, 'cek', { cek_id: id }, { ok: true }); },
+      ctolak: function (id) { tanya('Minta cek ulang', 'Yang perlu diperbaiki', 'Kirim', 'cek', { cek_id: id }, 'balasan', { ok: false }, true); },
+      kbatal: function (id) { tanya('Batalkan kontrak', 'Alasan', 'Batalkan kontrak', 'batal', { kontrak_id: id }, 'alasan', {}, true); },
+      kembali: function (id, b) { langsung(b, 'kembali', { kontrak_id: id }, {}, 'Dana sudah ditransfer ke pembeli?', 'Ya, sudah'); },
+      isi: function (id) { V.sheet('<h2>Kontrak RTO</h2>' + kontrakIsi(kon(id))); },
+      mulai: function (id) { V.sheet('<h2>Serah terima</h2><div class="small muted">Tagihan mulai dihitung dari tanggal ini. Setoran bulanan pertama jatuh tempo satu bulan kemudian.</div>' + f('Tanggal serah terima', 'mt', S.d.hari_ini, 'type="date" max="' + S.d.hari_ini + '"') + '<button class="btn go block" id="mt-go">Mulai kontrak</button>', function (el) { el.querySelector('#mt-go').onclick = function () { jalankan(this, 'mulai', { kontrak_id: id }, { mulai: val(el, 'mt') }, 'Kontrak berjalan.'); }; }); },
+      milik: function (id) { V.sheet('<h2>BPKB & balik nama</h2>' + f('Tanggal selesai', 'mt', S.d.hari_ini, 'type="date" max="' + S.d.hari_ini + '"') + '<button class="btn go block" id="mt-go">Kendaraan resmi milik pembeli</button>', function (el) { el.querySelector('#mt-go').onclick = function () { jalankan(this, 'milik', { kontrak_id: id }, { balik_nama: val(el, 'mt') }); }; }); },
+      jeda: function (id) { V.sheet('<h2>Beri kelonggaran</h2><div class="small muted">Tagihan tetap berjalan, hanya tanda "perlu ditinjau" yang ditunda.</div>' + f('Sampai tanggal', 'mt', '', 'type="date" min="' + S.d.hari_ini + '"') + '<button class="btn block" id="mt-go">Simpan</button>', function (el) { el.querySelector('#mt-go').onclick = function () { jalankan(this, 'jeda', { kontrak_id: id }, { jeda: val(el, 'mt') }); }; }); },
+      henti: function (id) { var k = kon(id); V.sheet('<h2>Hentikan kontrak</h2><div class="note warn small">Ketentuan di kontrak: ' + esc(k.ketentuan_berhenti) + '</div>' + baris('Sudah dibayar', rp(k.hitung.dibayar)) + baris('Deposit', rp(k.hitung.deposit_masuk)) + baris('Tunggakan', rp(k.hitung.tunggak)) + a('Alasan', 'ht', '') + f('Uang yang dikembalikan ke pembeli (Rp)', 'hk', '0', N) + '<div class="small muted">Unit kembali ke stok setelah kontrak dihentikan. Pastikan unit sudah diterima.</div><button class="btn warn block" id="ht-go">Hentikan kontrak</button>', function (el) { el.querySelector('#ht-go').onclick = function () { jalankan(this, 'hentikan', { kontrak_id: id }, { alasan: val(el, 'ht'), kembali: val(el, 'hk') }, 'Kontrak dihentikan.'); }; }); },
+      catat: function (id) { var k = kon(id), h = k.hitung, v = k.status === 'deposit' ? k.deposit - h.deposit_masuk : h.sisa > 0 ? h.tunggak || Math.min(h.sisa, k.setoran) : h.akhir_sisa; V.sheet('<h2>Catat pembayaran</h2><div class="small muted">Untuk pembayaran tunai atau transfer di luar aplikasi. Langsung dihitung.</div>' + f('Jumlah (Rp)', 'cj', v, N) + s('Metode', 'cm', [['Tunai', 'Tunai'], ['Transfer', 'Transfer']], '') + f('Keterangan', 'ck', '', 'maxlength="120"', 'opsional') + '<button class="btn block" id="cj-go">Simpan</button>', function (el) { el.querySelector('#cj-go').onclick = function () { jalankan(this, 'catat', { kontrak_id: id }, { jumlah: val(el, 'cj'), metode: val(el, 'cm'), ket: val(el, 'ck') }); }; }); },
+      unit: function (id) {
+        if (!S.d.produk.length) return V.toast('Tambahkan kendaraan dulu.', true); var u = S.d.unit.filter(function (x) { return x.id === id; })[0] || {};
+        V.sheet('<h2>' + (id ? 'Ubah' : 'Tambah') + ' unit stok</h2>' + s('Kendaraan', 'up', S.d.produk.map(function (p) { return [p.id, esc(p.merk + ' ' + p.model)]; }), u.produk_id) + dua(f('Nomor polisi', 'ut', u.tnkb), f('Nomor rangka', 'ur', u.rangka)) + dua(f('Warna', 'uw', u.warna), f('Tahun', 'uy', u.tahun, 'inputmode="numeric" maxlength="4"')) + f('Harga beli dari prinsipal (Rp)', 'uh', u.harga_beli || '', N, 'hanya terlihat pengelola') + dua(f('Tanggal beli', 'ub', u.tgl_beli, 'type="date"'), f('Lokasi BPKB', 'uk', u.bpkb, 'placeholder="Mis. brankas kantor"')) + a('Catatan', 'uc', u.catatan) + '<button class="btn go block" id="u-go">Simpan</button>', function (el) {
+          el.querySelector('#u-go').onclick = function () { jalankan(this, 'unit', { id: id || '' }, { produk_id: val(el, 'up'), tnkb: val(el, 'ut'), rangka: val(el, 'ur'), warna: val(el, 'uw'), tahun: val(el, 'uy'), harga_beli: val(el, 'uh'), tgl_beli: val(el, 'ub'), bpkb: val(el, 'uk'), catatan: val(el, 'uc') }); };
+        });
+      },
+      produk: function (id) {
+        var p = prod(id) || { jenis: 'mobil5', energi: 'listrik', untuk: 'semua', tampil_harga: true, tenor: 60, toleransi: 3, cek_hari: 14, deposit_sifat: 'kontrak', libur: '', status: 'sembunyi' }, L = p.foto ? [p.foto] : [], M = (o.models ? o.models() : []).filter(function (m) { return m.foto; });
+        V.sheet('<h2>' + (id ? 'Ubah' : 'Tambah') + ' kendaraan RTO</h2>' + dua(s('Jenis', 'pj', ob(VR_RTO_JENIS), p.jenis), s('Energi', 'pe', ob(VR_RTO_ENERGI), p.energi)) + dua(f('Merk', 'pm', p.merk, 'placeholder="VinFast"'), f('Tipe', 'pt', p.model, 'placeholder="Limo Green"')) + dua(f('Tahun', 'py', p.tahun, 'inputmode="numeric" maxlength="4"'), f('Warna', 'pw', p.warna)) +
+          '<div class="f"><span>Foto</span><div id="pf"></div></div>' + (M.length ? '<label class="f">Atau pakai foto katalog<select id="pk"><option value="">Pilih...</option>' + M.map(function (m) { return '<option value="' + esc(m.foto) + '">' + esc(m.merk + ' ' + m.model) + '</option>'; }).join('') + '</select></label>' : '') +
+          '<h3>Harga & setoran</h3>' + f('Harga kendaraan (Rp)', 'ph', p.harga || '', N, 'harga tunai / OTR') + '<label class="row small" style="gap:8px"><input type="checkbox" id="px"' + (p.tampil_harga ? ' checked' : '') + '> Tampilkan harga ini ke calon pembeli</label>' + dua(f('Setoran harian (Rp)', 'pd', p.harian || '', N), f('Setoran bulanan (Rp)', 'pb', p.bulanan || '', N)) + '<div class="xs muted">Isi salah satu atau keduanya. Kosongkan bila harga menyusul.</div>' + dua(f('Tenor (bulan)', 'pn', p.tenor, N + ' max="120"'), f('Deposit (Rp)', 'pp', p.deposit || '', N)) + '<div class="card small" id="ptot"></div>' + s('Perlakuan deposit', 'ps', ob(VR_RTO_DEPOSIT), p.deposit_sifat) + f('Harga beli akhir (Rp)', 'pa', p.harga_akhir || '', N, '0 = langsung milik pembeli setelah lunas') + lib(p.libur) + dua(f('Toleransi telat (hari)', 'pl', p.toleransi, N), f('Cek unit tiap (hari)', 'pc', p.cek_hari, N, '0 = tidak')) +
+          '<h3>Keterangan</h3>' + a('Deskripsi', 'pi', p.info) + a('Sudah termasuk', 'pq', p.termasuk, 'pisahkan dengan titik koma') + a('Ditanggung pembeli', 'pg', p.tanggungan, 'pisahkan dengan titik koma') + a('Syarat', 'pr', p.syarat, 'pisahkan dengan titik koma') + s('Ditawarkan untuk', 'pu', [['semua', 'Customer & mitra driver'], ['customer', 'Customer saja'], ['mitra', 'Mitra driver saja']], p.untuk) + '<label class="row small" style="gap:8px"><input type="checkbox" id="pv"' + (p.status === 'tampil' ? ' checked' : '') + '> <b>Tampilkan di aplikasi Sewa</b></label><button class="btn go block" id="p-go">Simpan</button>', function (el) {
+          fotoInput(el, 'pf', 1, L); var pk = el.querySelector('#pk'); if (pk) pk.onchange = function () { if (pk.value) { L.splice(0, L.length, pk.value); fotoInput(el, 'pf', 1, L); } };
+          function tot() { var t = Number(val(el, 'pn')) || 0, d = Number(val(el, 'pd')) || 0, b = Number(val(el, 'pb')) || 0, hg = Number(val(el, 'ph')) || 0, O = []; if (d && t) O.push(['Total setoran harian', d * vrRtoJumlah('harian', t, libVal(el))]); if (b && t) O.push(['Total setoran bulanan', b * t]); el.querySelector('#ptot').innerHTML = O.length ? O.map(function (x) { return baris(x[0], rp(x[1]) + (hg ? '<br><span class="xs muted">' + (x[1] >= hg ? 'selisih ' + rp(x[1] - hg) + ' dari harga' : 'di bawah harga kendaraan') + '</span>' : '')); }).join('') : '<span class="muted">Total setoran muncul di sini setelah setoran dan tenor diisi.</span>'; }
+          tot(); el.addEventListener('input', tot); el.addEventListener('change', tot);
+          el.querySelector('#p-go').onclick = function () { jalankan(this, 'produk', { id: id || '' }, { jenis: val(el, 'pj'), energi: val(el, 'pe'), merk: val(el, 'pm'), model: val(el, 'pt'), tahun: val(el, 'py'), warna: val(el, 'pw'), foto: L[0] || '', harga: val(el, 'ph'), tampil_harga: val(el, 'px'), harian: val(el, 'pd'), bulanan: val(el, 'pb'), tenor: val(el, 'pn'), deposit: val(el, 'pp'), deposit_sifat: val(el, 'ps'), harga_akhir: val(el, 'pa'), libur: libVal(el), toleransi: val(el, 'pl'), cek_hari: val(el, 'pc'), info: val(el, 'pi'), termasuk: val(el, 'pq'), tanggungan: val(el, 'pg'), syarat: val(el, 'pr'), untuk: val(el, 'pu'), status: val(el, 'pv') ? 'tampil' : 'sembunyi' }); };
+        });
+      },
+      kontrak: function (id) {
+        var j = S.d.ajuan.filter(function (x) { return x.id === id; })[0], p = prod(j.produk_id) || {}, T = S.d.unit.filter(function (u) { return u.status === 'tersedia'; });
+        if (!S.d.fitur.kontrak) return V.toast('Nyalakan "Buka kontrak & setoran" di Ringkasan dulu.', true);
+        if (!T.length) return V.toast('Belum ada unit stok yang tersedia.', true);
+        T.sort(function (x, y) { return Number(y.produk_id === j.produk_id) - Number(x.produk_id === j.produk_id); });
+        V.sheet('<h2>Buat kontrak</h2><div class="small"><b>' + esc(j.nama) + '</b> · ' + esc(j.kendaraan) + '</div>' + s('Unit', 'ku', T.map(function (u) { var q = prod(u.produk_id); return [u.id, esc((q ? q.merk + ' ' + q.model : '') + ' · ' + (u.tnkb || u.rangka))]; }), '') + s('Cara setor', 'kb', [['harian', 'Harian'], ['bulanan', 'Bulanan']], j.bayar) + dua(f('Setoran (Rp)', 'ks', j.bayar === 'bulanan' ? p.bulanan : p.harian, N), f('Tenor (bulan)', 'kt', p.tenor, N)) + dua(f('Deposit (Rp)', 'kd', p.deposit, N), f('Harga beli akhir (Rp)', 'ka', p.harga_akhir || 0, N)) +
+          s('Perlakuan deposit', 'kp', [['', 'Pilih...'], ['kembali', VR_RTO_DEPOSIT.kembali], ['potong', VR_RTO_DEPOSIT.potong], ['muka', VR_RTO_DEPOSIT.muka]], p.deposit_sifat) + lib(p.libur) + dua(f('Toleransi telat (hari)', 'kl', p.toleransi, N), f('Cek unit tiap (hari)', 'kc', p.cek_hari, N)) + a('Sudah termasuk', 'kq', p.termasuk) + a('Ditanggung pembeli', 'kg', p.tanggungan) + a('Ketentuan bila pembeli berhenti', 'kh', '', 'wajib, mis. uang apa yang kembali') + a('Ketentuan lain', 'kn', '', 'opsional') +
+          '<div class="card small" id="ktot"></div><div class="note small">Setelah dikirim, angka terkunci untuk kontrak ini. Pembeli harus menyetujui di aplikasi sebelum membayar.</div><button class="btn go block" id="k-go">Kirim ke pembeli</button>', function (el) {
+          function tot() { var b = val(el, 'kb'), n = vrRtoJumlah(b, val(el, 'kt'), b === 'harian' ? libVal(el) : ''); el.querySelector('#ktot').innerHTML = baris('Jumlah setoran', n.toLocaleString('id-ID') + ' kali') + baris('Total setoran', rp(n * (Number(val(el, 'ks')) || 0))); }
+          tot(); el.addEventListener('input', tot); el.querySelector('#kb').onchange = function () { el.querySelector('#ks').value = (this.value === 'bulanan' ? p.bulanan : p.harian) || ''; tot(); };
+          el.querySelector('#k-go').onclick = function () { jalankan(this, 'kontrak', { ajuan_id: id }, { unit_id: val(el, 'ku'), bayar: val(el, 'kb'), setoran: val(el, 'ks'), tenor: val(el, 'kt'), deposit: val(el, 'kd'), harga_akhir: val(el, 'ka'), deposit_sifat: val(el, 'kp'), libur: libVal(el), toleransi: val(el, 'kl'), cek_hari: val(el, 'kc'), termasuk: val(el, 'kq'), tanggungan: val(el, 'kg'), ketentuan_berhenti: val(el, 'kh'), ketentuan: val(el, 'kn') }, 'Kontrak dikirim ke pembeli.'); };
+        });
+      }
+    };
+    box.innerHTML = '<div class="empty"><b>Memuat...</b></div>'; muat();
+  }
+  window.VRR = { panel: panel, admin: admin };
 })();
 
 </script>
@@ -5701,7 +6424,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   function counts() {
     var B = S.d.booking;
     return { cek: B.filter(sudahBayar).length, harga: B.filter(function (b) { return b.status === 'menunggu_harga'; }).length,
-      payout: B.filter(belumPayout).length, topup: topupMenunggu().length, setuju: B.filter(perluSetuju).length, unit: S.d.unit.filter(function (u) { return u.status === 'menunggu'; }).length, sopir: Number(S.d.sopir_aksi) || Number(S.d.sopir_menunggu) || 0,
+      payout: B.filter(belumPayout).length, topup: topupMenunggu().length, setuju: B.filter(perluSetuju).length, unit: S.d.unit.filter(function (u) { return u.status === 'menunggu'; }).length, sopir: Number(S.d.sopir_aksi) || Number(S.d.sopir_menunggu) || 0, rto: Number(S.d.rto_aksi) || 0,
       mitra: S.d.pemilik.filter(function (p) { return p.status === 'menunggu'; }).length, member: memberProses().length, token: tokenMenunggu().length, tokbayar: B.filter(tokenBayarMitra).length };
   }
 
@@ -5710,7 +6433,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     return V.loadFast('adminData', { pin: S.pin }, !S.d, function (d, dariCache) {
       S.d = d; document.getElementById('nav').hidden = false; document.body.classList.remove('login-scr');
       S.ro = MON || !!d.monitor; document.body.classList.toggle('ro', S.ro);
-      var c = counts(); setBadge('b-bk', c.setuju + c.payout); setBadge('b-ar', c.unit + c.sopir);
+      var c = counts(); setBadge('b-bk', c.setuju + c.payout); setBadge('b-ar', c.unit + c.sopir + c.rto);
       if (!S.notif) { S.notif = 1; if (!MON) V.chatSet({ peran: 'pengelola', payload: function () { return { pin: S.pin }; }, buka: function () { go('chat'); } }); V.notifStart({ peran: 'pengelola', app: MON ? 'Vast Travel Monitor' : 'Vast Travel Pengelola', payload: function () { return { pin: S.pin }; }, onNew: function () { load(); } }); }
       if (dariCache !== 'diam' && S.tab !== 'peta') render();
     }, function (e) {
@@ -5725,6 +6448,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   function bukaRef(ref) {
     ref = String(ref || '');
     if (ref.indexOf('sopir:') === 0) { S.af = 'online'; S.arSub = 'sopir'; S.arFokus = ref.slice(6); return go('armada'); }
+    if (ref.indexOf('rto:') === 0) { S.af = 'rto'; S.rtoSub = /^rto:RA/.test(ref) ? 'ajuan' : 'kontrak'; return go('armada'); }
     if (ref.indexOf('ajuan:') === 0) { S.af = 'online'; S.arSub = 'tugas'; return go('armada'); }
     S.q = ref; S.bf = 'semua'; go('booking');
   }
@@ -5753,11 +6477,12 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     var h = '<header class="hero">' + V.scenery() + heroTop() + '<div class="hello"><h1>Halo, ' + (S.ro ? 'Tim Monitor' : 'Pengelola') + ' 👋' + (S.ro ? '<span class="ro-badge">hanya lihat</span>' : '') + '</h1><p>' + V.sapaan() + '! ' + (S.ro ? aksi + ' booking sedang menunggu tindakan pengelola.' : 'Ada ' + aksi + ' hal yang perlu ditindaklanjuti.') + '</p></div></header>' +
       '<div class="float"><div class="statcard"><div><b class="num">' + rp(pend).replace('Rp ', 'Rp') + '</b><span>Fee aplikasi bersih bulan ini</span></div><div><b>' + aksi + '</b><span>Perlu tindakan</span></div><div data-q="peta" style="cursor:pointer"><b>' + B.filter(function (b) { return b.status === 'berjalan'; }).length + '</b><span>Sedang berjalan ›</span></div></div></div>' + V.demoBanner() + '<main>';
     if (WEB || WIDE.matches) h += '<div class="hook-web"><img src="' + V.imgUrl('img/hook.jpg') + '" alt="Vast Travel - Sewa kendaraan listrik untuk semua kebutuhan"></div>';
-    var Q = [['b:setuju', 'check', 'Setujui Order', c.setuju], ['b:cek', 'wallet', 'Cek Bayar Mitra', c.cek], ['saldo', 'money', 'Saldo & Fee Mitra', c.topup], ['armada', 'car', 'Armada', c.unit + c.sopir],
-      ['u:pemilik', 'key', 'Mitra Pemilik', c.mitra], ['u:member', 'users', 'Member', c.member], ['peta', 'pin', 'Peta Live', B.filter(function (b) { return b.status === 'berjalan'; }).length + (Number(S.d.armada_online) || 0)], S.ro ? ['atur', 'gear', 'Akun'] : ['chat', 'help', 'Chat', d.chat_belum || 0]];
+    var Q = [['b:setuju', 'check', 'Setujui Order', c.setuju], ['b:cek', 'wallet', 'Cek Bayar Mitra', c.cek], ['saldo', 'money', 'Saldo & Fee Mitra', c.topup], ['armada', 'car', 'Armada', c.unit + c.sopir], ['rto', 'key', 'RTO', c.rto],
+      ['u:pemilik', 'key', 'Mitra Pemilik', c.mitra], ['u:member', 'users', 'Member', c.member], ['peta', 'pin', 'Peta Live', B.filter(function (b) { return b.status === 'berjalan'; }).length + (Number(S.d.armada_online) || 0) + (Number(S.d.rto_online) || 0)], S.ro ? ['atur', 'gear', 'Akun'] : ['chat', 'help', 'Chat', d.chat_belum || 0]];
     if (!S.ro && !(d.app.bayar || []).length) h += '<div class="note warn"><b>Rekening pengelola belum diisi.</b> Mitra perlu rekening ini untuk mengisi saldo fee. <button class="linkbtn" data-q="atur">Isi rekening, e-wallet & QRIS</button></div>';
     if (!S.ro && tp.length) h += '<div class="note warn"><b>' + tp.length + ' permintaan isi saldo mitra</b> menunggu verifikasi. <button class="linkbtn" data-q="saldo">Cek sekarang</button></div>';
     if (!S.ro && c.sopir) h += '<div class="note warn"><b>' + c.sopir + ' tindakan sopir armada online</b> (verifikasi berkas, deposit) menunggu. <button class="linkbtn" data-q="ar:sopir">Buka sekarang</button></div>';
+    if (!S.ro && c.rto) h += '<div class="note warn"><b>' + c.rto + ' tindakan RTO</b> (pengajuan, pembayaran, cek unit, kontrak) menunggu. <button class="linkbtn" data-q="rto">Buka sekarang</button></div>';
     if (!S.ro && c.token) h += '<div class="note warn"><b>' + c.token + ' pembelian token sewa</b> menunggu verifikasi dana. <button class="linkbtn" data-q="tok">Verifikasi</button></div>';
     if (!S.ro && c.tokbayar) h += '<div class="note warn"><b>' + c.tokbayar + ' order token</b> perlu diteruskan pembayaran sewanya ke mitra. <button class="linkbtn" data-q="b:token">Bayar mitra</button></div>';
     var mdp = d.member.filter(function (m) { return m.status === 'menunggu_deposit' && m.deposit_bukti; }).length, mnk = d.member.filter(function (m) { return m.status === 'nonaktif_proses'; }).length;
@@ -5792,6 +6517,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
         else if (q.indexOf('u:') === 0) { S.uf = q.slice(2); go('user'); }
         else if (q === 'tok') { go('atur'); setTimeout(function () { var e = document.getElementById('tok-card'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }, 120); }
         else if (q === 'notif') V.openNotif(bukaRef);
+        else if (q === 'rto') { S.af = 'rto'; go('armada'); }
         else if (q === 'ar:sopir') { S.af = 'online'; S.arSub = 'sopir'; go('armada'); }
         else go(q);
       };
@@ -6025,9 +6751,10 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     var d = S.d, F = { menunggu: 'Menunggu verifikasi', aktif: 'Aktif', nonaktif: 'Nonaktif', semua: 'Semua' };
     var list = d.unit.filter(function (u) { return S.af === 'semua' || u.status === S.af; });
     var h = shortHero('Armada', d.unit.filter(function (u) { return u.status === 'aktif'; }).length + ' unit aktif') + '<main><div class="tiles" style="grid-template-columns:repeat(3,1fr)">' + Object.keys(VR_KATEGORI).map(function (k) { return '<div class="tile"><div class="k">' + VR_KATEGORI[k].label + '</div><div class="v">' + d.unit.filter(function (u) { return u.kategori === k && u.status === 'aktif'; }).length + '</div></div>'; }).join('') + '</div>' +
-      '<div class="chips"><button class="chip" data-af="online" aria-pressed="' + (S.af === 'online') + '">Armada Online' + (counts().sopir ? '<span class="n">' + counts().sopir + '</span>' : '') + '</button>' + Object.keys(F).map(function (k) { return '<button class="chip" data-af="' + k + '" aria-pressed="' + (S.af === k) + '">' + F[k] + '<span class="n">' + d.unit.filter(function (u) { return k === 'semua' || u.status === k; }).length + '</span></button>'; }).join('') +
+      '<div class="chips"><button class="chip" data-af="online" aria-pressed="' + (S.af === 'online') + '">Armada Online' + (counts().sopir ? '<span class="n">' + counts().sopir + '</span>' : '') + '</button><button class="chip" data-af="rto" aria-pressed="' + (S.af === 'rto') + '">RTO' + (counts().rto ? '<span class="n">' + counts().rto + '</span>' : '') + '</button>' + Object.keys(F).map(function (k) { return '<button class="chip" data-af="' + k + '" aria-pressed="' + (S.af === k) + '">' + F[k] + '<span class="n">' + d.unit.filter(function (u) { return k === 'semua' || u.status === k; }).length + '</span></button>'; }).join('') +
       '<button class="chip" data-af="katalog" aria-pressed="' + (S.af === 'katalog') + '">Katalog brand & tipe<span class="n">' + (d.model_all || []).length + '</span></button></div>';
     if (S.af === 'katalog') return renderKatalog(h);
+    if (S.af === 'rto') return renderRto(h);
     if (S.af === 'online') return renderOnline(h);
     h += list.length ? list.map(function (u) {
       var p = pemilikOf(u.pemilik_id), f = V.fotoList(u);
@@ -6083,6 +6810,11 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
 
   /* Katalog brand & tipe: foto profil yang tampil di aplikasi penyewa & mitra */
   /* Armada online: sopir ojol memakai unit listrik mitra, VT menagih fee manajemen harian */
+  function renderRto(h) {
+    app.innerHTML = h + '<div id="rto-box"></div></main>'; bindHero();
+    app.querySelectorAll('[data-af]').forEach(function (x) { x.onclick = function () { S.af = x.dataset.af; render(); }; });
+    VRR.admin(document.getElementById('rto-box'), { pin: S.pin, ro: S.ro, sub: S.rtoSub, onSub: function (k) { S.rtoSub = k; }, models: function () { return S.d.model_all || []; }, reload: function () { V.api('adminData', { pin: S.pin }).then(function (d) { S.d = d; var c = counts(); setBadge('b-ar', c.unit + c.sopir + c.rto); }).catch(function () { }); } });
+  }
   function renderOnline(h) {
     app.innerHTML = h + '<div class="note small">Sopir ojol (Grab / GoCar) memakai unit listrik mitra. Sewa pemilik dipotong aplikasi ojol atau manual; VT menagih fee manajemen lewat aplikasi. Telat sesuai batas hari, unit wajib ditarik pemilik.</div><div id="ar-box"></div></main>'; bindHero();
     app.querySelectorAll('[data-af]').forEach(function (x) { x.onclick = function () { S.af = x.dataset.af; render(); }; });
@@ -6304,7 +7036,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       var u = it.unit || {}, l = it.lok;
       return '<div class="card lv' + (S.lvSel === it.booking_id ? ' sel' : '') + '" data-lv="' + esc(it.booking_id) + '"><span class="dotl" style="background:' + (l ? V.lokWarna(l) : '#cbd5e1') + '"></span>' +
         V.unitImg(u.merk ? u : { jenis: 'mobil5', warna: 'Putih' }, 'uimg sm') + '<div class="grow"><b>' + esc((u.merk || '') + ' ' + (u.model || '')) + '</b> <span class="xs muted">' + esc(u.tnkb || '') + '</span>' +
-        '<div class="xs">' + esc(it.layanan === 'armada' ? 'Driver armada online · ' + it.nama : it.layanan === 'lepas' ? 'Lepas kunci · ' + it.nama : 'Driver ' + (it.driver || '-') + ' · ' + it.nama) + ' · <span class="oid">' + esc(it.booking_id) + '</span></div>' +
+        '<div class="xs">' + esc(it.layanan === 'armada' ? 'Driver armada online · ' + it.nama : it.layanan === 'rto' ? 'Driver unit RTO · ' + it.nama : it.layanan === 'lepas' ? 'Lepas kunci · ' + it.nama : 'Driver ' + (it.driver || '-') + ' · ' + it.nama) + ' · <span class="oid">' + esc(it.booking_id) + '</span></div>' +
         '<div class="xs muted">' + esc(V.lokLabel(l)) + (l ? ' · ' + esc(l.oleh) : '') + '</div></div>' +
         (l ? '<a class="btn sm ghost" href="https://www.google.com/maps?q=' + l.lat + ',' + l.lng + '" target="_blank" rel="noopener">Maps</a>' : '') + '</div>';
     }).join('');
@@ -6777,7 +7509,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     tarik(); clearInterval(S.chT); S.chT = setInterval(function () { if (S.tab === 'chat' && document.visibilityState === 'visible' && !document.getElementById('sheet')) tarik(); }, 5000);
   }
   load();
-  setInterval(function () { if (S.d && document.visibilityState === 'visible' && !document.getElementById('sheet') && S.tab !== 'atur' && S.tab !== 'peta' && S.tab !== 'chat' && !(S.tab === 'armada' && S.af === 'online') && ['INPUT', 'SELECT', 'TEXTAREA'].indexOf(document.activeElement.tagName) < 0) load(); }, 45000);
+  setInterval(function () { if (S.d && document.visibilityState === 'visible' && !document.getElementById('sheet') && S.tab !== 'atur' && S.tab !== 'peta' && S.tab !== 'chat' && !(S.tab === 'armada' && (S.af === 'online' || S.af === 'rto')) && ['INPUT', 'SELECT', 'TEXTAREA'].indexOf(document.activeElement.tagName) < 0) load(); }, 45000);
 })();
 </script>
 </body>
