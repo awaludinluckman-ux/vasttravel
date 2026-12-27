@@ -990,6 +990,43 @@ function vrHaversine(a, b) {
   var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
+/* ---------- Garis di peta ([[lat,lng],...]) ---------- */
+/* Sisa garis dari posisi p: { jauh: km menyimpang, sisa: 0..1, garis: yang belum dilewati } */
+function vrSisaJalur(G, p) {
+  var kx = 111.32 * Math.cos(p.lat * Math.PI / 180), ky = 110.57, b = { jauh: 1e9 }, total = 0, i;
+  for (i = 1; i < G.length; i++) {
+    var ax = (G[i - 1][1] - p.lng) * kx, ay = (G[i - 1][0] - p.lat) * ky, dx = (G[i][1] - G[i - 1][1]) * kx, dy = (G[i][0] - G[i - 1][0]) * ky, q = dx * dx + dy * dy, t = q ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / q)) : 0, d = Math.sqrt(Math.pow(ax + t * dx, 2) + Math.pow(ay + t * dy, 2)), pj = Math.sqrt(q);
+    if (d < b.jauh - 0.01) b = { jauh: d, i: i, lalu: total + t * pj, titik: [G[i - 1][0] + t * (G[i][0] - G[i - 1][0]), G[i - 1][1] + t * (G[i][1] - G[i - 1][1])] };
+    total += pj;
+  }
+  if (!b.titik) return null;
+  b.sisa = total ? Math.max(0, 1 - b.lalu / total) : 0; b.garis = [b.titik].concat(G.slice(b.i)); return b;
+}
+/* Sederhanakan garis (Douglas-Peucker): bentuk tetap, titik berkurang sampai paling banyak maks */
+function vrRamping(P, maks) {
+  if (P.length < 3) return P; var kx = 111320 * Math.cos(P[0][0] * Math.PI / 180), ky = 110570, tol = 6, R;
+  function jalan(tol) {
+    var ada = {}, T = [[0, P.length - 1]]; ada[0] = ada[P.length - 1] = 1;
+    while (T.length) {
+      var s = T.pop(), A = P[s[0]], B = P[s[1]], dx = (B[1] - A[1]) * kx, dy = (B[0] - A[0]) * ky, q = dx * dx + dy * dy, m = tol, n = -1;
+      for (var i = s[0] + 1; i < s[1]; i++) { var x = (P[i][1] - A[1]) * kx, y = (P[i][0] - A[0]) * ky, t = q ? Math.max(0, Math.min(1, (x * dx + y * dy) / q)) : 0, d = Math.sqrt(Math.pow(x - t * dx, 2) + Math.pow(y - t * dy, 2)); if (d > m) { m = d; n = i; } }
+      if (n > 0) { ada[n] = 1; T.push([s[0], n], [n, s[1]]); }
+    }
+    return P.filter(function (_, i) { return ada[i]; });
+  }
+  do { R = jalan(tol); tol *= 1.6; } while (R.length > maks && tol < 5000); return R;
+}
+/* Garis <-> teks pendek (format polyline, 5 desimal), supaya riwayat ringan disimpan */
+function vrGarisKode(P) {
+  var o = '', a = 0, b = 0; function k(v) { var s = ''; v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); }
+  P.forEach(function (p) { var x = Math.round(p[0] * 1e5), y = Math.round(p[1] * 1e5); o += k(x - a) + k(y - b); a = x; b = y; }); return o;
+}
+function vrGarisUrai(s) {
+  s = String(s || ''); if (!s || s.charAt(0) === '[' && s.charAt(1) === '[') return null; var P = [], i = 0, a = 0, b = 0;
+  function k() { var r = 0, g = 0, c; do { c = s.charCodeAt(i++) - 63; r |= (c & 31) << g; g += 5; } while (c >= 32 && i < s.length); return r & 1 ? ~(r >> 1) : r >> 1; }
+  while (i < s.length) { a += k(); b += k(); P.push([a / 1e5, b / 1e5]); } return P.length > 1 ? P : null;
+}
+
 /* Jarak tempuh perkiraan = jarak garis lurus antar titik x faktor jalan, dibulatkan 0,1 km */
 function vrJarak(titik, faktor) {
   var t = 0; for (var i = 1; i < (titik || []).length; i++) t += vrHaversine(titik[i - 1], titik[i]);
@@ -2338,70 +2375,90 @@ function vrCreateLogic(store) {
     return { km: km, km_rute: kr, menit: menit, garis: garis, asli: asli };
   }
   /* ---------- Rute jalan asli (TomTom, diambil server) ----------
-     Logika ini sinkron, jadi permintaan rute dititipkan ke store.butuh. Server mengambilnya di belakang, lalu menjalankan aksi antarRute dengan store.hasil.
+     Logika ini sinkron, jadi permintaan rute dititipkan ke store.butuh lalu dijalankan ulang dengan store.hasil.
+     Hasil TomTom TIDAK disimpan di server (syarat TomTom 11.4): garis langsung diteruskan ke HP yang meminta dan hanya hidup di layar itu.
+     Yang dicatat hanya milik sendiri: jumlah panggilan, waktu minta terakhir, urutan driver, harga pesanan, dan jejak GPS driver.
      Tanpa kunci, tanpa server, atau bila layanan gagal: semua kembali memakai perkiraan garis lurus x faktor jalan. */
   function ruteOn() { return !!store.butuh && !!store.liveGet && !!String(settings().rute_key || ''); }
   function ruteStatus(s) { var x = parseJson((s || settings()).rute_status, {}) || {}, b = vrToday().slice(0, 7); return { bln: b, n: x.bln === b ? num(x.n) : 0, snap: x.bln === b ? num(x.snap) : 0, ok_t: String(x.ok_t || ''), err: String(x.err || ''), err_t: String(x.err_t || '') }; }
   function ruteCatat(p) { var x = ruteStatus(); x.n += num(p.rute); x.snap += num(p.snap); if (p.ok) x.ok_t = nowIso(); if (p.err) { x.err = String(p.err); x.err_t = nowIso(); } else if (p.ok) x.err = x.err_t = ''; setSetting('rute_status', JSON.stringify(x)); }
   function ruteUji() { if (store.butuh && !store.kedua) { store.butuh.push({ kunci: 'U', id: 'uji', titik: [[-7.9825, 112.6304], [-7.9423, 112.6536]], alt: 0 }); store.tunggu = true; } }
-  function antKunciRute(T) { return 'PR:' + T.map(function (t) { return t.lat.toFixed(4) + ',' + t.lng.toFixed(4); }).join(':'); }
-  /* Sisa jalur dari posisi p: titik terdekat di garis, jarak menyimpang (km), dan garis yang belum dilewati */
-  function antSisa(G, p) {
-    var kx = 111.32 * Math.cos(p.lat * Math.PI / 180), ky = 110.57, b = { jauh: 1e9 }, total = 0, i;
-    for (i = 1; i < G.length; i++) {
-      var ax = (G[i - 1][1] - p.lng) * kx, ay = (G[i - 1][0] - p.lat) * ky, dx = (G[i][1] - G[i - 1][1]) * kx, dy = (G[i][0] - G[i - 1][0]) * ky, q = dx * dx + dy * dy, t = q ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / q)) : 0, d = Math.sqrt(Math.pow(ax + t * dx, 2) + Math.pow(ay + t * dy, 2)), pj = Math.sqrt(q);
-      if (d < b.jauh - 0.01) b = { jauh: d, i: i, lalu: total + t * pj, titik: [G[i - 1][0] + t * (G[i][0] - G[i - 1][0]), G[i - 1][1] + t * (G[i][1] - G[i - 1][1])] };
-      total += pj;
-    }
-    if (!b.titik) return null;
-    b.titik = [Math.round(b.titik[0] * 1e5) / 1e5, Math.round(b.titik[1] * 1e5) / 1e5]; b.sisa = total ? Math.max(0, 1 - b.lalu / total) : 0; b.garis = [b.titik].concat(G.slice(b.i)); return b;
+  function salin(x) { return JSON.parse(JSON.stringify(x || {})); }
+  /* Garis dari posisi kendaraan ke titik jemput (menuju) atau ke tujuan lewat singgah yang belum dilewati (jalan). sebagai: d driver, p penumpang, v pantau, a pengelola */
+  var JATAH = { d: 25, p: 12, v: 8, a: 12 };
+  function antJalur(r, sebagai) {
+    var g = ANT_BAWA.indexOf(r.status) >= 0 ? antPegang(r.driver_id) : null, out = { status: r.status, rute: null }; if ((r.status !== 'menuju' && r.status !== 'jalan') || !g || !g.lok || !g.lok.lat || !ruteOn()) return out;
+    var h = (store.hasil || []).filter(function (x) { return x.kunci === 'R' && x.id === String(r.id); })[0]; if (h) { out.rute = h.rute || null; return out; } if (store.kedua || !antLokSegar(g.lok)) return out;
+    var k = 'AR:' + r.id, a = salin(store.liveGet(k)), n = a[sebagai] || { n: 0, t: 0 }, now = Date.now(); if (n.n >= JATAH[sebagai] || now - n.t < 10000) return out;
+    n.n++; n.t = now; a[sebagai] = n; store.livePut(k, a);
+    var T = parseJson(r.titik, []), ke = r.status === 'menuju' ? [T[0]] : T.slice(antSinggah(r, g));
+    store.butuh.push({ kunci: 'R', id: String(r.id), titik: [g.lok].concat(ke).map(function (t) { return [num(t.lat), num(t.lng)]; }), alt: sebagai === 'd' && ke.length === 1 ? 2 : 0 }); store.tunggu = true; return out;
   }
-  /* Jalur aktif perjalanan: driver ke titik jemput (menuju) atau ke tujuan lewat singgah (jalan). Dihitung ulang saat keluar jalur > 100 m atau tiap 8 menit */
-  function antJalur(r, g) {
-    if ((r.status !== 'menuju' && r.status !== 'jalan') || !g || !g.lok || !g.lok.lat || !ruteOn()) return null;
-    var k = 'AR:' + r.id, a = store.liveGet(k), T = parseJson(r.titik, []), now = Date.now(), ubah = false, l = { lat: num(g.lok.lat), lng: num(g.lok.lng) };
-    if (!a || a.fase !== r.status || a.sopir !== String(r.driver_id)) a = { fase: r.status, sopir: String(r.driver_id), stop: 1, n: a ? num(a.n) : 0, minta: 0, alt: [], pilih: 0, t: 0 }; else a = JSON.parse(JSON.stringify(a));
-    if (a.fase === 'jalan') while (a.stop < T.length - 1 && vrHaversine(l, T[a.stop]) < 0.15) { a.stop++; a.basi = 1; ubah = true; }
-    var ke = a.fase === 'menuju' ? [T[0]] : T.slice(a.stop), J = a.alt[a.pilih], s = J ? antSisa(J.garis, l) : null;
-    var perlu = antLokSegar(g.lok) && (!s || a.basi || s.jauh > 0.1 || (!a.pilih && now - a.t > 480000));
-    if (perlu && now - a.minta > 20000 && a.n < 25) { a.minta = now; a.n++; ubah = true; store.butuh.push({ kunci: 'R', id: String(r.id), fase: a.fase, stop: a.stop, titik: [l].concat(ke).map(function (t) { return [t.lat, t.lng]; }), alt: ke.length === 1 ? 2 : 0 }); }
-    if (ubah) store.livePut(k, a);
-    if (!s || s.jauh > 0.3) return null;
-    return { garis: s.garis, km: Math.round(J.km * s.sisa * 10) / 10, menit: Math.max(1, Math.round(J.menit * s.sisa)), lalu: J.km * (1 - s.sisa), alt: a.alt, pilih: a.pilih };
+  /* Urutan titik berikutnya (1 = singgah pertama / tujuan). Maju saat mobil dalam 150 m dari singgah */
+  function antSinggah(r, g) {
+    var T = parseJson(r.titik, []); if (T.length < 3 || !store.liveGet) return 1; var k = 'AR:' + r.id, a = store.liveGet(k) || {}, i = num(a.stop) || 1, i0 = i;
+    if (r.status === 'jalan' && g && g.lok) while (i < T.length - 1 && vrHaversine(g.lok, T[i]) < 0.15) i++;
+    if (i !== i0) { a = salin(a); a.stop = i; store.livePut(k, a); } return i;
   }
-  /* Hasil rute dari server: simpan lalu lanjutkan pencarian driver */
-  function antHasilRute() {
-    (store.hasil || []).forEach(function (h) {
-      var a;
-      if (h.kunci === 'R') { a = store.liveGet('AR:' + h.id); if (!a || a.fase !== h.fase || a.stop !== h.stop || !h.rute) return; a = JSON.parse(JSON.stringify(a)); a.alt = h.rute; a.pilih = 0; a.t = Date.now(); delete a.basi; store.livePut('AR:' + h.id, a); }
-      else if (h.kunci === 'C') { a = JSON.parse(JSON.stringify(store.liveGet('AC:' + h.id) || {})); a[h.sopir] = h.rute ? { t: Date.now(), km: h.rute[0].km, menit: h.rute[0].menit } : { t: Date.now() }; store.livePut('AC:' + h.id, a); }
-    });
-    antMajuSemua();
-  }
-  /* Tiga driver terdekat dibandingkan lewat jalan; order ditawarkan ke yang paling cepat sampai. 'tunggu' = rute sedang diambil (maks 6 detik) */
+  /* Tiga driver terdekat dibandingkan lewat jalan; order ditawarkan ke yang paling cepat sampai. Hanya urutannya yang diingat. 'tunggu' = rute sedang diambil (maks 6 detik) */
   function antPilihDriver(r) {
     var L = antKandidat(r), now = Date.now(); if (L.length < 2 || !ruteOn()) return L[0] || null;
-    var L3 = L.slice(0, 3), a = store.liveGet('AC:' + r.id) || {}, T0 = parseJson(r.titik, [])[0];
-    var belum = L3.filter(function (c) { var x = a[c.d.id]; return !x || now - x.t > 180000; });
-    if (belum.length) {
-      if (!a._t || now - a._t > 30000) { a = JSON.parse(JSON.stringify(a)); a._t = now; store.livePut('AC:' + r.id, a); belum.forEach(function (c) { store.butuh.push({ kunci: 'C', id: String(r.id), sopir: String(c.d.id), titik: [[c.g.lok.lat, c.g.lok.lng], [T0.lat, T0.lng]], alt: 0 }); }); return 'tunggu'; }
-      if (now - a._t < 6000) return 'tunggu';
+    var k = 'AC:' + r.id, a = store.liveGet(k) || {}, L3 = L.slice(0, 3), T0 = parseJson(r.titik, [])[0];
+    var H = (store.hasil || []).filter(function (h) { return h.kunci === 'C' && h.id === String(r.id); });
+    if (H.length) {
+      var M = {}; H.forEach(function (h) { if (h.rute) M[h.sopir] = h.rute[0].menit; });
+      L3.forEach(function (c) { c.menit = M[c.d.id] === undefined ? c.km / 24 * 60 : M[c.d.id]; }); L3.sort(function (x, y) { return x.menit - y.menit; });
+      store.livePut(k, { t: now, minta: now, urut: L3.map(function (c) { return String(c.d.id); }) }); return L3[0];
     }
-    L3.forEach(function (c) { var x = a[c.d.id]; if (x && x.menit !== undefined && now - x.t <= 180000) { c.km = x.km; c.menit = x.menit; } else c.menit = c.km / 24 * 60; });
-    return L3.sort(function (x, y) { return x.menit - y.menit; })[0];
+    if (a.urut && now - a.t < 180000) { var ada = L.filter(function (c) { return a.urut.indexOf(String(c.d.id)) >= 0; }).sort(function (x, y) { return a.urut.indexOf(String(x.d.id)) - a.urut.indexOf(String(y.d.id)); })[0]; if (ada) return ada; }
+    if (!a.minta || now - a.minta > 30000) { store.livePut(k, { minta: now }); L3.forEach(function (c) { store.butuh.push({ kunci: 'C', id: String(r.id), sopir: String(c.d.id), titik: [[c.g.lok.lat, c.g.lok.lng], [T0.lat, T0.lng]], alt: 0 }); }); return 'tunggu'; }
+    return now - a.minta < 6000 ? 'tunggu' : L[0];
   }
-  /* Jejak perjalanan di Peta Live, dirapikan ke jalan saat dibuka (req.rapi). Titik baru sesudahnya menyusul apa adanya */
+  /* Jejak GPS di Peta Live. req.rapi: ikut kirim versi yang ditempelkan ke jalan (tidak disimpan; layar menggabungkannya dengan titik baru) */
   function jejakIsi(out, id, kunci, req) {
-    var raw = (store.liveGet && store.liveGet(kunci)) || [], c, h, now = Date.now(); out.trail = raw; if (raw.length < 4 || !ruteOn()) return;
-    c = store.liveGet('JR:' + id); h = (store.hasil || []).filter(function (x) { return x.kunci === 'J' && x.id === String(id); })[0];
-    if (h && h.garis) { c = { t: now, akhir: h.akhir, garis: h.garis }; store.livePut('JR:' + id, c); }
-    else if (req.rapi && !store.kedua && (!c || now - c.t > 300000 || c.akhir < raw[0][2])) { store.butuh.push({ kunci: 'J', id: String(id), titik: raw.map(function (p) { return [p[0], p[1]]; }), akhir: raw[raw.length - 1][2] }); store.tunggu = true; }
-    if (c && c.akhir >= raw[0][2]) { out.trail = c.garis.concat(raw.filter(function (p) { return p[2] > c.akhir; }).map(function (p) { return [p[0], p[1]]; })); out.trail_rapi = true; }
+    var raw = (store.liveGet && store.liveGet(kunci)) || [], h, k = 'JT:' + id; out.trail = raw; if (!req.rapi || raw.length < 4 || !ruteOn()) return;
+    h = (store.hasil || []).filter(function (x) { return x.kunci === 'J' && x.id === String(id); })[0];
+    if (h) { if (h.garis) out.rapi = { garis: h.garis, akhir: h.akhir }; return; }
+    if (store.kedua || Date.now() - num((store.liveGet(k) || {}).t) < 15000) return;
+    store.livePut(k, { t: Date.now() }); store.butuh.push({ kunci: 'J', id: String(id), titik: raw.map(function (p) { return [p[0], p[1]]; }), akhir: raw[raw.length - 1][2] }); store.tunggu = true;
   }
-  /* Perjalanan Minta Antar yang sedang dibawa, untuk garis rute di Peta Live */
-  function antDiPeta(it, sid) {
-    var r = antDibawa(sid); if (!r) return; var g = antPegang(sid), j = antJalur(r, g), T = parseJson(r.titik, []), e = j || antEta(r, g);
-    it.antar = { id: String(r.id), status: r.status, ke: r.status === 'jalan' ? T[T.length - 1].nama : T[0].nama, menit: r.status === 'tiba' || !e ? 0 : e.menit, km: e ? e.km : 0, garis: j ? j.garis : r.status === 'jalan' ? parseJson(r.garis, null) : null };
+  /* Perjalanan Minta Antar yang sedang dibawa, untuk Peta Live. Mitra pemilik unit tidak menerima alamat penumpang */
+  function antDiPeta(it, sid, admin) {
+    var r = antDibawa(sid); if (!r) return; var g = antPegang(sid), T = parseJson(r.titik, []), e = antEta(r, g);
+    it.antar = { id: String(r.id), status: r.status, ke: !admin ? '' : r.status === 'jalan' ? T[T.length - 1].nama : T[0].nama, menit: r.status === 'tiba' || !e ? 0 : e.menit, km: e ? e.km : 0, rute: !!admin && ruteOn() };
+  }
+  /* ---------- Riwayat perjalanan (permanen) ----------
+     Garis yang disimpan = jejak GPS HP driver selama penumpang di dalam mobil, dipadatkan. Bukan data TomTom. */
+  function antJejak(r, g) {
+    var L = g && store.liveGet ? store.liveGet('AT:' + g.id) || [] : [], a = Date.parse(r.jalan_waktu) - 60000; if (g && g.lok && g.lok.lat) L = L.concat([[g.lok.lat, g.lok.lng, Date.now()]]);
+    L = L.filter(function (p) { return p[2] >= a; }).map(function (p) { return [p[0], p[1]]; }); return L.length > 1 ? vrGarisKode(vrRamping(L, 150)) : '';
+  }
+  function antRiwayat(req) {
+    var S = String(req.sebagai || ''), L, d, adm = false, ro = false;
+    if (S === 'driver') { d = authSopir(req); L = store.all('Antar').filter(function (r) { return String(r.driver_id) === String(d.id); }); }
+    else if (S === 'admin') { ro = !!authAdmin(req, true).__monitor; adm = true; L = store.all('Antar').slice(); }
+    else {
+      var K = {}, m = req.member_id ? String(authMemberStatus(req).id) : ''; (Array.isArray(req.pesanan) ? req.pesanan : []).slice(0, 300).forEach(function (z) { if (z && z.id && z.kunci) K[z.id] = String(z.kunci); });
+      L = store.all('Antar').filter(function (r) { return (m && String(r.member_id) === m) || (String(r.kunci) && K[r.id] === String(r.kunci)); });
+    }
+    L = L.filter(function (r) { return ANT_JALAN.indexOf(r.status) < 0; });
+    if (req.antar_id) {
+      var r = L.filter(function (x) { return String(x.id) === String(req.antar_id); })[0]; if (!r) fail('Perjalanan tidak ditemukan.');
+      var o = antOut(r, adm ? 'admin' : S === 'driver' ? 'driver' : 'penumpang'); o.garis = vrGarisUrai(r.garis); o.jalan_waktu = String(r.jalan_waktu || ''); o.terima_waktu = String(r.terima_waktu || '');
+      if (o.garis) o.km_gps = Math.round(o.garis.reduce(function (t, p, i) { return i ? t + vrHaversine({ lat: o.garis[i - 1][0], lng: o.garis[i - 1][1] }, { lat: p[0], lng: p[1] }) : 0; }, 0) * 10) / 10;
+      if (ro) { delete o.hp; if (o.driver) delete o.driver.wa; } return o;
+    }
+    var B = {}, bl, z = { trip: 0, km: 0, dibayar: 0, terima: 0, fee: 0, batal: 0 }, D = {}; function kt(r) { return vrDateKey(r.selesai_waktu || r.waktu); }
+    L.forEach(function (r) { B[kt(r).slice(0, 7)] = 1; }); B = Object.keys(B).sort().reverse(); bl = /^\d{4}-\d{2}$/.test(String(req.bulan || '')) ? String(req.bulan) : B[0] || vrToday().slice(0, 7);
+    L = L.filter(function (r) { return kt(r).slice(0, 7) === bl; }).sort(function (a, b) { return String(a.selesai_waktu || a.waktu) < String(b.selesai_waktu || b.waktu) ? 1 : -1; });
+    var baris = L.map(function (r) {
+      var T = parseJson(r.titik, []), ok = r.status === 'selesai', nm = r.driver_id ? D[r.driver_id] || (D[r.driver_id] = String((byId('Sopir', r.driver_id) || {}).nama || r.driver_id)) : '', tr = num(r.harga) - num(r.fee);
+      if (ok) { z.trip++; z.km += num(r.km); z.dibayar += num(r.total); z.terima += tr; z.fee += num(r.fee); } else z.batal++;
+      var x = { id: String(r.id), waktu: String(r.selesai_waktu || r.waktu), status: r.status, dari: T.length ? T[0].nama : '', ke: T.length ? T[T.length - 1].nama : '', km: num(r.km), total: num(r.total), kendaraan: String(r.kendaraan || ''), tnkb: String(r.tnkb || ''), driver: nm, metode: r.metode, bintang: num(r.bintang) };
+      if (adm || S === 'driver') { x.terima = tr; x.fee = num(r.fee); x.penumpang = adm ? String(r.nama) : String(r.nama).split(' ')[0]; } return x;
+    });
+    z.km = Math.round(z.km * 10) / 10; if (!adm && S !== 'driver') { delete z.terima; delete z.fee; }
+    return { bulan: bl, ada: B, total: z, baris: baris };
   }
   /* Unit yang sedang dipakai driver saat shift */
   function antPegang(sid) {
@@ -2465,14 +2522,12 @@ function vrCreateLogic(store) {
   }
   function antChat(id) { return store.all('AntarChat').filter(function (c) { return String(c.antar_id) === String(id); }).slice(-40).map(function (c) { return { dari: c.dari, teks: c.teks, waktu: String(c.waktu) }; }); }
   function antOut(r, untuk) {
-    var o = { id: String(r.id), waktu: String(r.waktu), jenis: r.jenis, penumpang: num(r.penumpang), titik: parseJson(r.titik, []), km: num(r.km), menit: num(r.menit), garis: parseJson(r.garis, null), harga: num(r.harga), diskon: num(r.diskon), total: num(r.total), promo: String(r.promo || ''), metode: r.metode, catatan: String(r.catatan || ''), status: r.status, alasan: String(r.alasan || ''),
+    var o = { id: String(r.id), waktu: String(r.waktu), jenis: r.jenis, penumpang: num(r.penumpang), titik: parseJson(r.titik, []), km: num(r.km), menit: num(r.menit), garis: untuk === 'penumpang' ? vrGarisUrai(r.garis) : null, harga: num(r.harga), diskon: num(r.diskon), total: num(r.total), promo: String(r.promo || ''), metode: r.metode, catatan: String(r.catatan || ''), status: r.status, alasan: String(r.alasan || ''),
       batal_oleh: String(r.batal_oleh || ''), selesai_waktu: String(r.selesai_waktu || ''), bintang: num(r.bintang), ulasan: String(r.ulasan || ''), kendaraan: String(r.kendaraan || ''), warna: String(r.warna || ''), tnkb: String(r.tnkb || '') };
     var d = r.driver_id ? byId('Sopir', r.driver_id) : null, g = ANT_BAWA.indexOf(r.status) >= 0 ? antPegang(r.driver_id) : null;
     if (d) { var b = antBintang(d.id), x = antRow(d.id); o.driver = { id: String(d.id), nama: d.nama, bintang: b.rata, ulasan_n: b.n, foto: x ? String(x.foto || '') : '', qris: x ? String(x.qris || '') : '' }; }
     if (g) {
-      o.lok = g.lok; var jl = antJalur(r, g); o.eta = jl ? { km: jl.km, menit: jl.menit, asli: true } : antEta(r, g);
-      if (jl && untuk !== 'admin') o.jalur = jl.garis;
-      if (jl && untuk === 'driver' && jl.alt.length > 1 && jl.lalu < 0.5) { o.alt = jl.alt; o.pilih = jl.pilih; }
+      o.lok = g.lok; antSinggah(r, g); o.eta = antEta(r, g); o.rute = ruteOn();
     }
     if (untuk === 'driver' || untuk === 'admin') { o.nama = untuk === 'admin' ? r.nama : String(r.nama).split(' ')[0]; o.fee = num(r.fee); o.terima = num(r.harga) - num(r.fee); }
     if (untuk === 'admin') { o.hp = vrNormWa(r.hp); o.jauh = yes(r.jauh); delete o.garis; if (o.driver) o.driver.wa = vrNormWa(d.wa); }
@@ -2495,7 +2550,7 @@ function vrCreateLogic(store) {
   }
   function antSelesai(r, oleh) {
     var T = parseJson(r.titik, []), g = antPegang(r.driver_id), jauh = g && antLokSegar(g.lok) && vrHaversine(g.lok, T[T.length - 1]) > 1;
-    store.update('Antar', 'id', r.id, { status: 'selesai', selesai_waktu: nowIso(), jauh: jauh ? 'ya' : '', fee_dipotong: 'ya', diubah: nowIso() });
+    store.update('Antar', 'id', r.id, { status: 'selesai', selesai_waktu: nowIso(), jauh: jauh ? 'ya' : '', garis: antJejak(r, g), fee_dipotong: 'ya', diubah: nowIso() });
     antCatat(r.driver_id, num(r.diskon) - num(r.fee), 'Fee ' + r.id + (num(r.diskon) ? ', dikurangi promo ' + rp(num(r.diskon)) : ''), r.id, { oleh: oleh });
     antPenumpang(r, 'Perjalanan selesai', 'Total ' + rp(num(r.total)) + ' (' + (r.metode === 'qris' ? 'QRIS' : 'tunai') + '). Beri nilai untuk driver Anda.');
     var s = antSaldo(r.driver_id), o = antOpsi(); if (s < o.saldo_min) notify('S:' + r.driver_id, 'Saldo Minta Antar menipis', 'Sisa ' + rp(s) + '. Isi saldo supaya tetap menerima order.', 'antar');
@@ -2518,7 +2573,7 @@ function vrCreateLogic(store) {
     for (i = 6; i >= 0; i--) { H[vrAddDays(today, -i)] = 0; hari.push(vrAddDays(today, -i)); }
     L.forEach(function (r) { var t = vrDateKey(r.selesai_waktu); if (t in H) H[t] += num(r.harga) - num(r.fee); });
     var tw = store.all('Antar').filter(function (r) { return r.status === 'cari' && String(r.tawar) === id && Date.parse(r.tawar_sampai) > Date.now(); })[0], bw = antDibawa(id), g = antPegang(id), x = antRow(id), o = antOpsi(), tawar = null;
-    if (tw) { tawar = antOut(tw, 'driver'); tawar.sisa_ms = Date.parse(tw.tawar_sampai) - Date.now(); if (g && g.lok) { var ac = store.liveGet && (store.liveGet('AC:' + tw.id) || {})[id], jm = ac && ac.menit !== undefined && Date.now() - ac.t < 180000 ? ac : { km: vrHaversine(g.lok, tawar.titik[0]) * o.faktor }; tawar.jemput_km = Math.round(jm.km * 10) / 10; if (jm.menit) tawar.jemput_menit = Math.max(1, Math.round(jm.menit)); } }
+    if (tw) { tawar = antOut(tw, 'driver'); tawar.sisa_ms = Date.parse(tw.tawar_sampai) - Date.now(); if (g && g.lok) { tawar.jemput_km = Math.round(vrHaversine(g.lok, tawar.titik[0]) * o.faktor * 10) / 10; } }
     return { buka: layananAktif(settings()).indexOf('antar') >= 0, siap: !!(x && yes(x.siap)), halang: antHalang(d), saldo: antSaldo(id), saldo_min: o.saldo_min, fee_persen: vrFeeAntar({ fee_antar: settings().fee_antar }, g ? g.jenis : 'mobil5'), qris: x ? String(x.qris || '') : '', foto: x ? String(x.foto || '') : '', unit: g ? { nama: g.nama, tnkb: g.tnkb } : null, lok: g ? g.lok : null, tawaran: tawar, aktif: bw ? antOut(bw, 'driver') : null, bintang: antBintang(id),
       hari: hari.map(function (t) { return { tgl: t, rp: H[t] }; }), perjalanan: L.slice(-30).reverse().map(function (r) { return antOut(r, 'driver'); }), setoran: antSetoran(id), mutasi: store.all('AntarSaldo').filter(function (m) { return String(m.driver_id) === id; }).slice(-30).reverse().map(antMutasiOut), telp: o.telp, bayar: publicApp().bayar_semua, hari_ini: today };
   }
@@ -2816,7 +2871,7 @@ function vrCreateLogic(store) {
         if (!yes(x.siap) || antDibawa(x.id)) return; var d = byId('Sopir', x.id); if (!d || d.status !== 'aktif' || antHalang(d)) return;
         var g = antPegang(d.id), km = vrHaversine({ lat: lat, lng: lng }, g.lok) * o.faktor; if (km <= o.radius) dekat.push({ lat: Math.round(g.lok.lat * 1000) / 1000, lng: Math.round(g.lok.lng * 1000) / 1000, jenis: g.jenis, km: Math.round(km * 10) / 10 });
       });
-      var P = (Array.isArray(req.pesanan) ? req.pesanan : []).slice(0, 20).map(function (z) { var r = byId('Antar', z && z.id); return r && String(r.kunci) && String(r.kunci) === String(z.kunci) ? r : null; }).filter(Boolean);
+      var P = (Array.isArray(req.pesanan) ? req.pesanan : []).slice(0, 30).map(function (z) { var r = byId('Antar', z && z.id); return r && String(r.kunci) && String(r.kunci) === String(z.kunci) ? r : null; }).filter(Boolean);
       if (req.member_id) { var m = authMemberStatus(req); store.all('Antar').forEach(function (r) { if (String(r.member_id) === String(m.id) && P.indexOf(r) < 0) P.push(r); }); }
       P = P.map(function (r) { return antOut(antMaju(r), 'penumpang'); }).sort(function (a, b) { return a.waktu < b.waktu ? 1 : -1; });
       return { buka: buka, hari_ini: vrToday(), dekat: dekat.sort(function (a, b) { return a.km - b.km; }).slice(0, 12), aktif: P.filter(function (r) { return ANT_JALAN.indexOf(r.status) >= 0; })[0] || null, riwayat: P.filter(function (r) { return ANT_JALAN.indexOf(r.status) < 0; }).slice(0, 30), telp: o.telp,
@@ -2827,7 +2882,6 @@ function vrCreateLogic(store) {
       if (txt(req.promo, 20)) { try { p = antPromo(req.promo, vrNormWa(req.hp)); } catch (e) { if (!e.userFacing) throw e; pesan = e.message; } }
       var J = Object.keys(TK).filter(function (j) { return TK[j].aktif && j !== 'niaga'; }).map(function (j) { var h = antHarga(j, r.km, p); return { jenis: j, label: VR_JENIS[j].pendek, kapasitas: j === 'motor' ? 1 : VR_JENIS[j].kapasitas - 1, harga: h.harga, diskon: h.diskon, total: h.total, promo_ket: h.ket }; });
       if (!J.length) fail('Pengelola belum membuka jenis kendaraan untuk Minta Antar.');
-      if (r.asli && store.livePut && store.rute.baru) store.livePut(antKunciRute(T), { t: Date.now(), v: { km: store.rute.km, menit: store.rute.menit, pendek: store.rute.pendek, garis: store.rute.garis } });
       return { km: r.km, km_rute: r.km_rute, menit: r.menit, garis: r.garis, asli: r.asli, pilihan: J, promo: p ? p.kode : '', promo_pesan: pesan };
     },
     antarPesan: function (req) {
@@ -2840,13 +2894,22 @@ function vrCreateLogic(store) {
       var p = antPromo(req.promo, P.hp), r = antRute(T), h = antHarga(jenis, r.km, p);
       if (num(req.total) && num(req.total) !== h.total) fail('Harga berubah menjadi ' + rp(h.total) + '. Periksa lagi sebelum memesan.');
       var id; do { id = 'MA' + rid('', 6); } while (byId('Antar', id));
-      var row = { id: id, waktu: nowIso(), member_id: P.member ? String(P.member.id) : '', nama: P.nama, hp: P.hp, kunci: rid('', 20), jenis: jenis, penumpang: pen, titik: JSON.stringify(T), km: r.km, menit: r.menit, garis: r.garis ? JSON.stringify(r.garis) : '', harga: h.harga, fee: h.fee, diskon: h.diskon, total: h.total, promo: h.diskon ? p.kode : '', metode: req.metode === 'qris' ? 'qris' : 'tunai', catatan: txt(req.catatan, 200),
+      var row = { id: id, waktu: nowIso(), member_id: P.member ? String(P.member.id) : '', nama: P.nama, hp: P.hp, kunci: rid('', 20), jenis: jenis, penumpang: pen, titik: JSON.stringify(T), km: r.km, menit: r.menit, garis: '', harga: h.harga, fee: h.fee, diskon: h.diskon, total: h.total, promo: h.diskon ? p.kode : '', metode: req.metode === 'qris' ? 'qris' : 'tunai', catatan: txt(req.catatan, 200),
         status: 'cari', driver_id: '', kendaraan: '', warna: '', tnkb: '', tawar: '', tawar_sampai: '', ditolak: '', cari_sampai: new Date(Date.now() + o.cari * 60000).toISOString(), pin: pin4(), terima_waktu: '', tiba_waktu: '', jalan_waktu: '', selesai_waktu: '', batal_oleh: '', alasan: '', bintang: '', ulasan: '', fee_dipotong: '', jauh: '', bagikan: '', diubah: nowIso() };
       store.insert('Antar', row); antMaju(byId('Antar', id));
       return { pesanan: antOut(byId('Antar', id), 'penumpang'), kunci: row.kunci };
     },
     /* Dipanggil server setelah rute diambil; tanpa store.hasil tidak melakukan apa-apa */
-    antarRute: function () { if (store.hasil) antHasilRute(); return { ok: true }; },
+    antarRute: function () { if (store.hasil) antMajuSemua(); return { ok: true }; },
+    /* Garis rute untuk satu layar. Diteruskan langsung dari TomTom, tidak disimpan */
+    antarJalur: function (req) {
+      var S = String(req.sebagai || ''), r;
+      if (S === 'penumpang') return antJalur(antMilik(req), 'p');
+      if (S === 'driver') { var d = authSopir(req); r = byId('Antar', req.antar_id); if (!r || String(r.driver_id) !== String(d.id)) fail('Pesanan tidak ditemukan.'); return antJalur(r, 'd'); }
+      if (S === 'admin') { authAdmin(req, true); r = byId('Antar', req.antar_id); if (!r) fail('Pesanan tidak ditemukan.'); return antJalur(r, 'a'); }
+      var t = String(req.token || ''); r = t.length === 24 ? store.all('Antar').filter(function (x) { return String(x.bagikan) === t; })[0] : null; if (!r) fail('Tautan tidak berlaku.'); return antJalur(r, 'v');
+    },
+    antarRiwayat: function (req) { return antRiwayat(req); },
     antarStatus: function (req) { return antOut(antMaju(antMilik(req)), 'penumpang'); },
     antarAksi: function (req) {
       var r = antMilik(req), A = String(req.aksi || '');
@@ -2898,9 +2961,6 @@ function vrCreateLogic(store) {
         bawa(['menuju', 'tiba']); var al = txt(req.alasan, 120); if (!al) fail('Isi alasan pembatalan.');
         store.update('Antar', 'id', r.id, { status: 'cari', driver_id: '', kendaraan: '', warna: '', tnkb: '', tawar: '', tawar_sampai: '', terima_waktu: '', tiba_waktu: '', ditolak: String(r.ditolak || '') + ',' + id, cari_sampai: new Date(Date.now() + antOpsi().cari * 60000).toISOString(), diubah: nowIso() });
         antPenumpang(r, 'Mencari driver pengganti', 'Driver membatalkan (' + al + '). Kami carikan driver lain.'); notify('admin', 'Driver membatalkan Minta Antar', d.nama + ' membatalkan ' + r.id + ': ' + al, 'antar:' + r.id); antMaju(byId('Antar', r.id));
-      } else if (A === 'jalur') {
-        bawa(['menuju', 'jalan']); var ar = store.liveGet && store.liveGet('AR:' + r.id), pi = Math.floor(num(req.i)); if (!ar || !ar.alt[pi]) fail('Pilihan jalur sudah berubah.');
-        ar = JSON.parse(JSON.stringify(ar)); ar.pilih = pi; store.livePut('AR:' + r.id, ar);
       } else if (A === 'chat') { bawa(ANT_BAWA); var t = txt(req.teks, 300); if (!t) fail('Tulis pesan dulu.'); store.insert('AntarChat', { id: rid('AC', 8), antar_id: String(r.id), dari: 'driver', teks: t, waktu: nowIso() }); antPenumpang(r, 'Pesan driver', t); }
       else if (A === 'darurat') { bawa(ANT_BAWA); antBantuan(r, 'driver', req); }
       else if (A === 'qris') { var q = simpanBukti(req.foto, 'aqr'); if (!q) fail('Unggah gambar QRIS Anda.'); antRowSet(id, { qris: q }); }
@@ -3279,14 +3339,14 @@ function vrCreateLogic(store) {
         if (l) l.oleh = 'HP driver';
         list.push({ booking_id: String(a.id), status: a.status, layanan: 'armada', nama: arSopirNama(a), driver: '', tgl_selesai: '',
           unit: u ? { id: String(u.id), merk: u.merk, model: u.model, warna: u.warna, tnkb: u.tnkb, jenis: u.jenis, foto: String(u.foto || ''), model_id: String(u.model_id || ''), pemilik_id: String(u.pemilik_id) } : null,
-          pemilik_id: String(a.pemilik_id || ''), lok: l }); antDiPeta(list[list.length - 1], a.sopir_id);
+          pemilik_id: String(a.pemilik_id || ''), lok: l }); antDiPeta(list[list.length - 1], a.sopir_id, !own);
       });
       (own ? [] : rtoOnline()).forEach(function (k) {
         var u = byId('RtoUnit', k.unit_id), p = byId('RtoProduk', k.produk_id), l = arLokasi(k);
         if (l) l.oleh = 'HP driver';
         armadaOnline.push(k);
         list.push({ booking_id: String(k.id), status: k.status, layanan: 'rto', nama: k.nama, driver: '', tgl_selesai: '', pemilik_id: '', lok: l,
-          unit: { id: String(k.unit_id), merk: p ? p.merk : k.kendaraan, model: p ? p.model : '', warna: u ? u.warna : '', tnkb: u ? u.tnkb : '', jenis: p && VR_JENIS[p.jenis] ? p.jenis : 'mobil5', foto: p ? String(p.foto || '') : '', model_id: '', pemilik_id: '' } }); antDiPeta(list[list.length - 1], k.akun_id);
+          unit: { id: String(k.unit_id), merk: p ? p.merk : k.kendaraan, model: p ? p.model : '', warna: u ? u.warna : '', tnkb: u ? u.tnkb : '', jenis: p && VR_JENIS[p.jenis] ? p.jenis : 'mobil5', foto: p ? String(p.foto || '') : '', model_id: '', pemilik_id: '' } }); antDiPeta(list[list.length - 1], k.akun_id, !own);
       });
       var out = { aktif: list, waktu: nowIso() };
       if (req.trail && armadaOnline.some(function (a) { return String(a.id) === String(req.trail); })) jejakIsi(out, req.trail, 'AT:' + req.trail, req);
@@ -3633,7 +3693,7 @@ function vrCreateLogic(store) {
         if (!arAktif(a)) return;
         var l = arLokasi(a); if (!l && !yes(a.online)) return;
         var u = findUnit(a.unit_id);
-        out.push({ id: String(a.id), unit: u ? (u.merk + ' ' + u.model) : '', tnkb: u ? u.tnkb : '', sopir: arSopirNama(a), status: a.status, online: yes(a.online), lokasi: l, km: arKmHariIni(a) }); antDiPeta(out[out.length - 1], a.sopir_id);
+        out.push({ id: String(a.id), unit: u ? (u.merk + ' ' + u.model) : '', tnkb: u ? u.tnkb : '', sopir: arSopirNama(a), status: a.status, online: yes(a.online), lokasi: l, km: arKmHariIni(a) }); antDiPeta(out[out.length - 1], a.sopir_id, true);
       });
       var res = { aktif: out, waktu: nowIso() };
       if (req.trail) jejakIsi(res, req.trail, 'AT:' + req.trail, req);
@@ -5576,7 +5636,38 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     return '<b>' + esc((u.merk || '') + ' ' + (u.model || '')) + '</b> · ' + esc(u.tnkb || it.booking_id) + '<br>' + esc(it.layanan === 'armada' ? 'Armada online · sopir ' + it.nama : it.layanan === 'rto' ? 'Unit RTO · ' + it.nama : it.layanan === 'lepas' ? 'Lepas kunci · ' + it.nama : 'Driver ' + (it.driver || '-') + ' · ' + it.nama) +
       (it.antar ? '<br>' + esc(antarInfo(it.antar)) : '') + '<br><small>' + esc(lokLabel(l)) + ' · ' + esc(l.oleh || '') + '</small><br><a href="https://www.google.com/maps?q=' + l.lat + ',' + l.lng + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
   }
-  function antarInfo(a) { return 'Minta Antar: ' + (a.status === 'menuju' ? 'menjemput di ' : a.status === 'tiba' ? 'menunggu di ' : 'mengantar ke ') + a.ke + (a.menit ? ' · ' + a.menit + ' menit lagi' : ''); }
+  function antarInfo(a) { return 'Minta Antar: ' + (!a.ke ? a.status === 'jalan' ? 'mengantar penumpang' : 'menjemput penumpang' : (a.status === 'menuju' ? 'menjemput di ' : a.status === 'tiba' ? 'menunggu di ' : 'mengantar ke ') + a.ke) + (a.menit ? ' · ' + a.menit + ' menit lagi' : ''); }
+  /* Garis rute perjalanan aktif. Hidup di layar ini saja (tidak disimpan di HP maupun server): memendek mengikuti mobil,
+     diminta lagi bila mobil keluar jalur > 100 m atau garis sudah 10 menit. ambil(id) -> Promise {status, rute:[{km,menit,garis}]}; siap() = gambar ulang */
+  function jalurBuat(ambil, siap) {
+    var D = {};
+    function minta(r, x) {
+      x.sibuk = true; x.minta = Date.now(); ambil(r.id).then(function (h) { x.sibuk = false; if (D[r.id] !== x || !h.rute || !h.rute.length || h.status !== x.fase) return; x.alt = h.rute; x.pilih = 0; x.t = Date.now(); siap(); }).catch(function () { x.sibuk = false; });
+    }
+    return {
+      /* Mengisi r.jalur, r.eta, dan (pilihan > 1) r.alt + r.pilih */
+      isi: function (r) {
+        delete r.jalur; delete r.alt; if (!r || !r.rute || (r.status !== 'menuju' && r.status !== 'jalan') || !r.lok || !r.lok.lat) return r;
+        var x = D[r.id]; if (!x || x.fase !== r.status) x = D[r.id] = { fase: r.status, alt: [], pilih: 0, t: 0, minta: 0 };
+        var J = x.alt[x.pilih], s = J && vrSisaJalur(J.garis, r.lok), segar = Date.now() - Date.parse(r.lok.t) < 180000;
+        if (segar && !x.sibuk && Date.now() - x.minta > 20000 && (!s || s.jauh > 0.1 || (!x.pilih && Date.now() - x.t > 600000))) minta(r, x);
+        if (!s || s.jauh > 0.3) return r;
+        r.jalur = s.garis; r.eta = { km: Math.round(J.km * s.sisa * 10) / 10, menit: Math.max(1, Math.round(J.menit * s.sisa)), asli: true }; if (x.alt.length > 1 && s.sisa > 0.5) { r.alt = x.alt; r.pilih = x.pilih; } return r;
+      },
+      pilih: function (id, i) { var x = D[id]; if (x && x.alt[i]) { x.pilih = i; siap(); } },
+      /* Peta Live: isi garis untuk setiap unit yang membawa penumpang */
+      peta: function (items) { var o = this, ada = false; items.forEach(function (it) { var a = it.antar; if (!a) return; var r = o.isi({ id: a.id, status: a.status, rute: a.rute, lok: it.lok }); if (r.jalur) { ada = true; a.garis = r.jalur; a.menit = r.eta.menit; a.km = r.eta.km; } }); return ada; }
+    };
+  }
+  /* Jejak unit di Peta Live: versi rapi (menempel ke jalan) digabung dengan titik GPS yang lebih baru */
+  function jejakBuat() {
+    var id = '', t = 0, c = null;
+    return {
+      minta: function (sel) { if (sel !== id) { id = sel; t = 0; c = null; } if (!sel || Date.now() - t < 300000) return ''; t = Date.now(); return 1; },
+      isi: function (r) { var L = r.trail || []; if (r.rapi) c = r.rapi; return c && L.length && c.akhir >= L[0][2] ? c.garis.concat(L.filter(function (p) { return p[2] > c.akhir; })) : L; }
+    };
+  }
+  var KREDIT = 'Rute © TomTom';
   /* Garis rute. gaya: utama = jalur yang dilewati, putus = driver menuju titik jemput, redup = pilihan lain, taksir = garis lurus tanpa data jalan */
   var GAYA = { utama: ['#16a34a', 6, .95, null], putus: ['#15803d', 6, .95, '1 11'], redup: ['#7d9a8b', 5, .55, null], taksir: ['#16a34a', 4, .8, '8 6'] };
   function lapisGaris(g, pts) { return !g || !g.length ? [{ garis: pts, gaya: 'taksir' }] : Array.isArray(g[0]) ? [{ garis: g, gaya: 'utama' }] : g; }
@@ -6145,8 +6236,8 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     ['Pembagian data', 'Untuk pesanan yang disetujui, mitra menerima nama, nomor WhatsApp, jadwal dan lokasi serah terima penyewa, serta foto serah terima, karena perjanjian sewa terjadi langsung antara penyewa dan mitra. Penyewa menerima nama, nomor WhatsApp, dan rekening/QRIS mitra untuk membayar dan berkoordinasi. Pada Minta Antar, driver menerima nama depan, titik jemput, tujuan, dan catatan penumpang; penumpang menerima nama, foto, plat, dan lokasi driver selama perjalanan. Siapa pun yang menerima tautan bagikan perjalanan dari penumpang bisa melihat posisi kendaraan, rute, nama driver, dan plat sampai perjalanan selesai. Kami tidak menjual data pribadi. Data dapat diberikan kepada aparat bila diwajibkan peraturan perundang-undangan.'],
     ['Penyimpanan & keamanan', 'Data disimpan di server berpengaman dengan akses terbatas (PIN per akun). Data pemesanan disimpan selama diperlukan untuk pembukuan dan kewajiban pajak; data akun yang dihapus dikosongkan dari data pribadinya.'],
     ['Lokasi perangkat', 'Selama sewa berjalan atau shift driver armada online, dan hanya setelah Anda menyetujuinya, aplikasi mengirim lokasi HP, kecepatan, dan persentase baterai ke pengelola untuk keamanan unit, dan ke penumpang selama perjalanan Minta Antar, juga saat aplikasi ditutup atau tidak dipakai. Notifikasi tetap tampil selama lokasi dibagikan. Pengiriman berhenti saat sewa atau shift selesai, atau saat Anda menghentikannya. Lokasi tidak dipakai untuk iklan dan tidak dijual.'],
-    ['Peta', 'Peta ditampilkan memakai OpenFreeMap, OpenStreetMap, atau Google Maps (bila Google Maps dipakai, tunduk pada Persyaratan Layanan Google Maps dan Kebijakan Privasi Google). Saat peta dibuka, penyedia peta menerima data teknis seperti alamat IP dan area yang dilihat. Pencarian alamat memakai OpenStreetMap Nominatim, dan perhitungan rute dapat memakai TomTom. Keduanya menerima teks atau titik yang dicari; TomTom juga menerima titik posisi kendaraan saat Minta Antar berjalan dan saat pengelola merapikan jejak unit. Nama, nomor, dan plat tidak dikirim.'],
-    ['Minta Antar', 'Kami menyimpan titik jemput, tujuan, singgah, harga, isi chat perjalanan, nilai, ulasan, dan laporan darurat beserta lokasinya untuk menjalankan layanan, keselamatan, dan penyelesaian keluhan. Tombol darurat mengirim data perjalanan dan lokasi ke pengelola, bukan ke polisi atau ambulans. Saldo driver hanya dipakai untuk fee layanan.'],
+    ['Peta', 'Peta ditampilkan memakai OpenFreeMap, OpenStreetMap, atau Google Maps (bila Google Maps dipakai, tunduk pada Persyaratan Layanan Google Maps dan Kebijakan Privasi Google). Saat peta dibuka, penyedia peta menerima data teknis seperti alamat IP dan area yang dilihat. Pencarian alamat memakai OpenStreetMap Nominatim, dan perhitungan rute dapat memakai TomTom. Keduanya menerima teks atau titik yang dicari; TomTom juga menerima titik posisi kendaraan saat Minta Antar berjalan dan saat pengelola merapikan jejak unit. Nama, nomor, dan plat tidak dikirim. Penggunaan rute tunduk pada ketentuan TomTom (tomtom.com/en_gb/thirdpartyproductterms).'],
+    ['Minta Antar', 'Kami menyimpan titik jemput, tujuan, singgah, jejak GPS kendaraan selama Anda di perjalanan, harga, isi chat perjalanan, nilai, ulasan, dan laporan darurat beserta lokasinya untuk menjalankan layanan, riwayat perjalanan, keselamatan, dan penyelesaian keluhan. Riwayat bisa dibuka oleh Anda, driver yang mengantar, dan pengelola. Tombol darurat mengirim data perjalanan dan lokasi ke pengelola, bukan ke polisi atau ambulans. Saldo driver hanya dipakai untuk fee layanan.'],
     ['Hak Anda', 'Anda berhak mengakses, memperbaiki, menarik persetujuan, dan meminta penghapusan data pribadi Anda melalui chat di aplikasi atau WhatsApp pengelola. Permintaan ditanggapi paling lambat 3x24 jam kerja.'],
     ['Penghapusan akun', 'Ajukan lewat menu Hapus akun di aplikasi atau halaman vasttravel.pages.dev/hapus-akun. Akun dihapus setelah masa tunggu 7 hari dan setelah pesanan, tagihan, serta pengembalian dana selesai. Nama, nomor WhatsApp, alamat, rekening, foto dokumen, dan isi chat dihapus. Catatan transaksi, berita acara, dan kontrak RTO disimpan selama diwajibkan untuk pembukuan, pajak, dan penyelesaian sengketa.'],
     ['Pihak ketiga', 'Kami memakai Google Firebase untuk mengirim notifikasi dan Cloudflare sebagai server. Keduanya memproses data hanya untuk menjalankan layanan ini.'],
@@ -6303,7 +6394,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   window.VR = { DEMO: DEMO, CFG: CFG, api: api, rp: rp, esc: esc, wa: wa, tgl: tgl, waktu: waktu, sameMonth: sameMonth, sapaan: sapaan,
     unitNama: unitNama, judulBooking: judulBooking, isTrip: isTrip, isAntar: isAntar, km: km, ruteUrl: ruteUrl, buatPdf: buatPdf, pdfPecah: pdfPecah, simpanPdf: simpanPdf, unduhCsv: unduhCsv, rekapOpen: rekapOpen, tglPdf: tglPdf, privasiOpen: privasiOpen, hapusAkunOpen: hapusAkunOpen, dariPlay: dariPlay, hapusAkunBtn: hapusAkunBtn, setujuHtml: setujuHtml, perjanjianSewa: perjanjianSewa, perjanjianOpen: perjanjianOpen, baSheet: baSheet, baView: baView, PRIVASI: PRIVASI, pickList: pickList, pilihWilayah: pilihWilayah, wilBtn: wilBtn, setWilayahBuka: function (l) { WIL_BUKA = l || []; }, setWilayahUnit: function (l) { WIL_UNIT = l || []; }, leaflet: leaflet, statusLabel: statusLabel, stClass: stClass, pill: pill, jadwal: jadwal, detailTrip: detailTrip, kvTrip: kvTrip, MSG: MSG,
     cached: cached, loadFast: loadFast, uiBusy: uiBusy, clearCached: clearCached,
-    trackStart: trackStart, trackStop: trackStop, trackOn: trackOn, antarInfo: antarInfo, liveMap: liveMap, rutePeta: rutePeta, petaStatus: petaStatus, lokLabel: lokLabel, lokWarna: lokWarna,
+    trackStart: trackStart, trackStop: trackStop, trackOn: trackOn, antarInfo: antarInfo, jalurBuat: jalurBuat, jejakBuat: jejakBuat, KREDIT: KREDIT, liveMap: liveMap, rutePeta: rutePeta, petaStatus: petaStatus, lokLabel: lokLabel, lokWarna: lokWarna,
     vehicleSvg: vehicleSvg, unitImg: unitImg, models: models, modelOf: modelOf, modelFoto: modelFoto, brands: brands, modelImg: modelImg, imgUrl: imgUrl, warnaHex: warnaHex, fotoList: fotoList, pickPhotos: pickPhotos, scenery: scenery,
     LOGO: LOGO, LOGO_LIGHT: LOGO_LIGHT, brand: brand, ic: ic, toast: toast, sheet: sheet, closeSheet: closeSheet, confirm: confirmBox, copy: copyText,
     lsGet: lsGet, lsSet: lsSet, lsDel: lsDel, demoBanner: demoBanner, bindDemoReset: bindDemoReset, busy: busy, waBtn: waBtn,
@@ -7070,15 +7161,17 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       return '<div class="livemap" id="ar-map"></div><div class="row between xs muted"><span id="ar-n">Memuat lokasi...</span><span>diperbarui tiap 10 detik</span></div><div id="ar-list" class="stack"></div>';
     }
     function bPeta(el) {
-      var mapEl = el.querySelector('#ar-map'), my = { map: null, sel: S.sel || '' }; S.live = my;
+      var mapEl = el.querySelector('#ar-map'), my = { map: null, sel: S.sel || '', items: [], jejak: V.jejakBuat() }; S.live = my;
+      my.jalur = V.jalurBuat(function (id) { return V.api('antarJalur', { sebagai: 'admin', pin: o.pin, antar_id: id }); }, function () { if (S.live !== my || !my.map) return; my.jalur.peta(my.items); my.map.set(my.items); });
       V.liveMap(mapEl).then(function (m) { if (S.live !== my) return; my.map = m; tarik(); }).catch(function (e) { mapEl.innerHTML = '<div class="empty"><b>Peta tidak tersedia</b>' + esc(e.message) + '</div>'; });
       function tarik() {
         if (S.live !== my || !document.body.contains(box)) return stopLive();
-        V.api('armadaLive', { pin: o.pin, trail: my.sel, rapi: my.sel ? 1 : '' }).then(function (r) {
+        V.api('armadaLive', { pin: o.pin, trail: my.sel, rapi: my.jejak.minta(my.sel) }).then(function (r) {
           if (S.live !== my) return;
           var items = r.aktif.map(function (x) { return { booking_id: x.id, lok: x.lokasi, unit: { tnkb: x.tnkb, merk: x.unit, model: '', jenis: 'mobil5' }, layanan: 'armada', nama: x.sopir, antar: x.antar }; });
-          if (my.map) { my.map.set(items); if (my.sel) { my.map.trail(r.trail || []); if (!my.focused) { my.focused = 1; my.map.focus(my.sel); } } }
-          var n = el.querySelector('#ar-n'); if (n) n.textContent = r.aktif.filter(function (x) { return x.lokasi; }).length + ' dari ' + r.aktif.length + ' unit mengirim lokasi';
+          my.items = items; var kr = my.jalur.peta(items);
+          if (my.map) { my.map.set(items); if (my.sel) { my.map.trail(my.jejak.isi(r)); if (!my.focused) { my.focused = 1; my.map.focus(my.sel); } } }
+          var n = el.querySelector('#ar-n'); if (n) n.textContent = r.aktif.filter(function (x) { return x.lokasi; }).length + ' dari ' + r.aktif.length + ' unit mengirim lokasi' + (kr ? ' · ' + V.KREDIT : '');
           var L = el.querySelector('#ar-list');
           if (L) {
             L.innerHTML = r.aktif.length ? r.aktif.map(function (x) { return '<button type="button" class="card row between" data-lv="' + esc(x.id) + '" style="text-align:left"><div><b>' + esc(x.sopir) + '</b> <span class="oid">' + esc(x.tnkb) + '</span><div class="xs muted">' + (x.online ? 'Online' : 'Offline') + ' · ' + (x.lokasi ? esc(V.lokLabel(x.lokasi)) : 'belum ada lokasi') + ' · ' + (Math.round(x.km * 10) / 10) + ' km</div></div>' + (x.status === 'wajib_tarik' ? '<span class="tag no">Wajib ditarik</span>' : '') + '</button>'; }).join('') : '<div class="empty"><b>Tidak ada armada beroperasi</b>Muncul saat sopir memulai shift.</div>';
@@ -7688,10 +7781,49 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   }
   function qrSheet(f, total) { V.sheet('<h2>Bayar ke driver</h2><div class="stack" style="align-items:center"><img src="' + esc(V.imgUrl(f)) + '" alt="QRIS driver" style="width:min(280px,78vw);background:#fff;border-radius:14px;padding:8px"><b class="num" style="font-size:24px">' + rp(total) + '</b><div class="small muted">Pindai QRIS milik driver, lalu cocokkan jumlahnya.</div></div>'); }
 
+  /* ---------- Riwayat perjalanan: semua bulan, rekap, unduh, dan peta jejak GPS ----------
+     o: { sebagai: penumpang|driver|admin, auth: fn -> data masuk, tutup: fn (opsional) } */
+  function riwayatSheet(o) {
+    var S = { bulan: '', d: null }, uang = o.sebagai === 'driver' ? 'terima' : 'total';
+    function minta(x) { return V.api('antarRiwayat', Object.assign({ sebagai: o.sebagai }, o.auth(), x)); }
+    function nmBulan(b) { return new Date(b + '-15T12:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); }
+    function daftar() {
+      V.sheet('<h2>Riwayat perjalanan</h2><div id="rw" class="stack"><div class="empty"><b>Memuat riwayat...</b></div></div>', function (el) {
+        var w = el.querySelector('#rw');
+        function draw() {
+          var d = S.d, z = d.total, B = d.ada.indexOf(d.bulan) < 0 ? [d.bulan].concat(d.ada) : d.ada;
+          w.innerHTML = '<label class="f">Bulan<select id="rw-b">' + B.map(function (b) { return '<option value="' + b + '"' + (b === d.bulan ? ' selected' : '') + '>' + nmBulan(b) + '</option>'; }).join('') + '</select></label>' +
+            '<div class="card stack" style="gap:6px">' + baris('Perjalanan selesai', z.trip) + baris('Jarak', km(z.km)) + baris(o.sebagai === 'penumpang' ? 'Total dibayar' : 'Dibayar penumpang', rp(z.dibayar)) + (o.sebagai === 'penumpang' ? '' : baris('Bersih driver', rp(z.terima)) + baris('Fee', rp(z.fee))) + (z.batal ? baris('Batal / tanpa driver', z.batal) : '') + '</div>' +
+            (d.baris.length ? '<button class="btn soft block" id="rw-x">' + ic('down') + ' Unduh rekap Excel (CSV)</button>' : '') +
+            (d.baris.map(function (r) { return '<button class="card stack jkar" data-rw="' + esc(r.id) + '"><div class="row between"><span class="xs muted">' + esc(V.waktu(r.waktu)) + '</span>' + tag(ST, r.status) + '</div><div class="small"><b>' + esc((r.dari || '-') + ' → ' + (r.ke || '-')) + '</b></div><div class="row between xs muted"><span>' + km(r.km) + (o.sebagai === 'admin' && r.driver ? ' · ' + esc(r.driver) : r.tnkb ? ' · ' + esc(r.tnkb) : '') + '</span><b class="num">' + rp(r[uang]) + '</b></div></button>'; }).join('') || '<div class="empty"><b>Belum ada perjalanan</b></div>');
+          w.querySelector('#rw-b').onchange = function () { muat(this.value); };
+          w.querySelectorAll('[data-rw]').forEach(function (b) { b.onclick = function () { V.busy(b, true); minta({ antar_id: b.dataset.rw }).then(detail).catch(function (e) { V.busy(b, false); err(e); }); }; });
+          var x = w.querySelector('#rw-x'); if (x) x.onclick = function () {
+            var pg = o.sebagai !== 'penumpang'; V.unduhCsv('riwayat-minta-antar-' + d.bulan, [['ID', 'Waktu', 'Status', 'Jemput', 'Tujuan', 'Km', 'Dibayar', 'Metode', 'Kendaraan', 'Plat', 'Driver', 'Bintang'].concat(pg ? ['Penumpang', 'Fee', 'Bersih driver'] : [])].concat(d.baris.map(function (r) { var w = new Date(r.waktu); return [r.id, vrDateKey(r.waktu) + ' ' + ('0' + w.getHours()).slice(-2) + ':' + ('0' + w.getMinutes()).slice(-2), ST[r.status][1], r.dari, r.ke, String(r.km).replace('.', ','), r.total, r.metode, r.kendaraan, r.tnkb, r.driver, r.bintang || ''].concat(pg ? [r.penumpang, r.fee, r.terima] : []); })));
+          };
+        }
+        function muat(b) { minta({ bulan: b }).then(function (d) { if (!document.body.contains(w)) return; S.d = d; S.bulan = d.bulan; draw(); }).catch(function (e) { w.innerHTML = '<div class="empty"><b>Gagal memuat</b>' + esc(e.message) + '</div>'; }); }
+        if (S.d) draw(); else muat(S.bulan);
+      });
+    }
+    function detail(r) {
+      function jam(t) { return t ? new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''; }
+      var lama = r.jalan_waktu && r.selesai_waktu ? Math.max(1, Math.round((Date.parse(r.selesai_waktu) - Date.parse(r.jalan_waktu)) / 60000)) : 0, T = r.titik;
+      V.sheet('<h2>Detail perjalanan</h2>' + (T.length ? '<div class="card antkotak"><div id="rw-p" class="antmap" style="height:260px"><div class="empty small" style="padding:40px 12px">Memuat peta...</div></div></div><div class="xs muted">' + (r.garis ? 'Garis = jejak GPS HP driver selama perjalanan.' : 'Jejak GPS tidak tersedia untuk perjalanan ini. Garis putus hanya menghubungkan titik.') + '</div>' : '') +
+        '<div class="card stack"><div class="row between"><span class="oid">' + esc(r.id) + '</span>' + tag(ST, r.status) + '</div>' + (T.length ? ruteTeks(T) : '') + '<hr>' + baris('Tanggal', esc(V.waktu(r.selesai_waktu || r.waktu))) + (r.jalan_waktu ? baris('Berangkat', jam(r.jalan_waktu)) : '') + (lama ? baris('Lama', lama + ' menit') : '') + baris('Jarak ditagih', km(r.km)) + (r.km_gps ? baris('Jarak menurut GPS', km(r.km_gps)) : '') + (r.driver ? baris('Driver', esc(r.driver.nama)) : '') + (r.tnkb ? baris('Kendaraan', esc(r.kendaraan + ' · ' + r.tnkb)) : '') + (o.sebagai !== 'penumpang' && r.nama ? baris('Penumpang', esc(r.nama)) : '') + (r.diskon ? baris('Promo', '-' + rp(r.diskon)) : '') + baris('Dibayar', rp(r.total) + (r.metode === 'qris' ? ' · QRIS' : ' · tunai')) + (o.sebagai !== 'penumpang' ? baris('Fee', rp(r.fee)) + baris('Bersih driver', rp(r.terima)) : '') + (r.bintang ? baris('Nilai', '★ ' + r.bintang) : '') + (r.ulasan ? '<div class="small">' + esc(r.ulasan) + '</div>' : '') + (r.alasan ? '<div class="small muted">' + esc(r.alasan) + '</div>' : '') + '</div><button class="btn ghost block" id="rw-k">Kembali ke daftar</button>', function (el) {
+        el.querySelector('#rw-k').onclick = daftar; var p = el.querySelector('#rw-p'); if (!p) return;
+        V.rutePeta(p, { pusat: [T[0].lat, T[0].lng], zoom: 13, klik: function () { }, geser: function () { }, pindah: function () { } }).then(function (m) { m.gambar(titikPeta(T, true), true, r.garis); }).catch(function (e) { p.innerHTML = '<div class="empty small" style="padding:30px 12px">' + esc(e.message) + '</div>'; });
+        if (o.tutup) { var t = setInterval(function () { if (document.body.contains(p)) return; clearInterval(t); o.tutup(); }, 400); }
+      });
+    }
+    daftar();
+  }
+
   /* ================= PENUMPANG =================
      o: { kota: nama wilayah, nama, hp, auth: fn -> {member_id,pin}|null, simpan(nama,hp), pusat:[lat,lng], tarif: fn -> app } */
   function panel(box, o) {
-    var S = { titik: [{}, {}], aktifT: 1, jenis: '', metode: 'tunai', pen: 1, cat: '', promo: '', harga: null, d: null, r: null, langkah: 'titik', view: null }, peta = null, tmr, gen = 0;
+    var S = { titik: [{}, {}], aktifT: 1, garis: {}, jenis: '', metode: 'tunai', pen: 1, cat: '', promo: '', harga: null, d: null, r: null, langkah: 'titik', view: null }, peta = null, tmr, gen = 0;
+    var J = V.jalurBuat(function (id) { return V.api('antarJalur', Object.assign({ sebagai: 'penumpang' }, auth(id))); }, function () { if (hidup() && S.langkah === 'live' && S.r) { vLive(); gambar(false); } });
     function hidup() { return document.body.contains(box); }
     function punya() { return V.lsGet('vt_antar', []); }
     function auth(id) { var z = punya().filter(function (x) { return x.id === id; })[0]; return z ? { antar_id: id, kunci: z.kunci } : Object.assign({ antar_id: id }, o.auth() || {}); }
@@ -7707,7 +7839,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     }
     function gambar(pusat) {
       if (!peta) return;
-      if (S.langkah === 'live' && S.r) { var r = S.r, T = titikPeta(r.titik, true); if (r.lok && r.status !== 'selesai') T.push(mobilPeta(r)); return peta.gambar(T, pusat, garisAktif(r)); }
+      if (S.langkah === 'live' && S.r) { var r = J.isi(S.r), T; if (!r.garis) r.garis = S.garis[r.id] || null; T = titikPeta(r.titik, true); if (r.lok && r.status !== 'selesai') T.push(mobilPeta(r)); return peta.gambar(T, pusat, garisAktif(r)); }
       var M = titikPeta(S.titik, S.langkah === 'pilih'); if (S.langkah === 'titik' && S.d) S.d.dekat.forEach(function (x) { M.push({ i: -1, lat: x.lat, lng: x.lng, mobil: x.jenis === 'motor' ? '🛵' : '🚗', teks: '', jauh: true }); });
       peta.gambar(M, pusat, S.langkah === 'pilih' && S.harga ? S.harga.garis : null);
     }
@@ -7758,15 +7890,15 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     }
     function cekHarga(b) {
       V.busy(b, true, 'Menghitung...'); var a = o.auth();
-      V.api('antarHarga', { titik: S.titik, promo: S.promo, hp: a ? '' : o.hp() }).then(function (h) {
-        if (!hidup()) return; S.harga = h; if (!h.pilihan.some(function (p) { return p.jenis === S.jenis; })) S.jenis = h.pilihan[0].jenis; if (h.promo_pesan) { V.toast(h.promo_pesan, true); S.promo = ''; } S.langkah = 'pilih'; draw(); gambar(true); window.scrollTo(0, 0);
+      V.api('antarHarga', { titik: S.titik, promo: S.promo, hp: a ? '' : o.hp(), kutipan: S.langkah === 'pilih' && S.harga ? S.harga.kutipan : '' }).then(function (h) {
+        if (!hidup()) return; if (h.asli && !h.garis && S.langkah === 'pilih' && S.harga) h.garis = S.harga.garis; S.harga = h; if (!h.pilihan.some(function (p) { return p.jenis === S.jenis; })) S.jenis = h.pilihan[0].jenis; if (h.promo_pesan) { V.toast(h.promo_pesan, true); S.promo = ''; } S.langkah = 'pilih'; draw(); gambar(true); window.scrollTo(0, 0);
       }).catch(function (e) { V.busy(b, false); err(e); });
     }
 
     /* --- langkah 2: harga --- */
     function vPilih() {
       var h = S.harga, a = o.auth(), p = h.pilihan.filter(function (x) { return x.jenis === S.jenis; })[0];
-      isi.innerHTML = '<div class="card stack"><div class="row between"><b>' + (h.asli ? '' : '± ') + km(h.km) + ' · ± ' + h.menit + ' menit</b><button class="linkbtn small" id="j-ubah">Ubah rute</button></div>' + (h.asli ? h.km_rute > h.km ? '<div class="xs muted">Driver lewat jalur tercepat ' + km(h.km_rute) + '. Harga memakai jalur terdekat ' + km(h.km) + '.</div>' : '' : '<div class="xs muted">Jarak perkiraan dari garis lurus antar titik.</div>') + ruteTeks(S.titik) + '</div>' +
+      isi.innerHTML = '<div class="card stack"><div class="row between"><b>' + (h.asli ? '' : '± ') + km(h.km) + ' · ± ' + h.menit + ' menit</b><button class="linkbtn small" id="j-ubah">Ubah rute</button></div>' + (h.asli ? h.km_rute > h.km ? '<div class="xs muted">Driver lewat jalur tercepat ' + km(h.km_rute) + '. Harga memakai jalur terdekat ' + km(h.km) + '.</div>' : '' : '<div class="xs muted">Jarak perkiraan dari garis lurus antar titik.</div>') + (h.asli ? '<div class="xs muted">' + V.KREDIT + '</div>' : '') + ruteTeks(S.titik) + '</div>' +
         '<div class="card stack"><b class="small">Pilih kendaraan</b>' + h.pilihan.map(function (x) { return '<button class="jpil" data-jj="' + x.jenis + '" aria-pressed="' + (x.jenis === S.jenis) + '"><span class="em">' + (x.jenis === 'motor' ? '🛵' : x.jenis === 'mobil9' ? '🚐' : '🚗') + '</span><span class="grow"><b>' + esc(x.label) + '</b><span class="xs muted">maks. ' + x.kapasitas + ' penumpang</span></span><span class="num" style="text-align:right"><b>' + rp(x.total) + '</b>' + (x.diskon ? '<s class="xs muted">' + rp(x.harga) + '</s>' : '') + '</span></button>'; }).join('') + (p.promo_ket ? '<div class="xs muted">' + esc(p.promo_ket) + '</div>' : '') + '</div>' +
         '<div class="card stack"><div class="row" style="gap:10px;align-items:flex-end"><label class="f grow">Kode promo<input id="j-pr" maxlength="20" value="' + esc(S.promo) + '" autocapitalize="characters" autocomplete="off"></label><button class="btn soft" id="j-pgo">Pakai</button></div><b class="small">Bayar ke driver</b>' + chips([['tunai', 'Tunai'], ['qris', 'QRIS']], S.metode, 'data-jm') +
         '<label class="f">Jumlah penumpang<input id="j-pen" type="number" inputmode="numeric" min="1" max="' + p.kapasitas + '" value="' + Math.min(S.pen, p.kapasitas) + '"></label>' + (a ? '' : '<div class="grid"><label class="f">Nama<input id="j-nm" maxlength="80" value="' + esc(o.nama()) + '"></label><label class="f">No. WhatsApp<input id="j-hp" type="tel" inputmode="tel" value="' + esc(o.hp()) + '"></label></div>') +
@@ -7777,11 +7909,11 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       isi.querySelector('#j-ubah').onclick = function () { ambil(); S.langkah = 'titik'; draw(); gambar(true); };
       isi.querySelector('#j-pgo').onclick = function () { ambil(); S.promo = isi.querySelector('#j-pr').value.trim().toUpperCase(); cekHarga(this); };
       isi.querySelector('#j-go').onclick = function () {
-        var g = this; ambil(); var au = o.auth(), q = { titik: S.titik, jenis: S.jenis, metode: S.metode, penumpang: S.pen, catatan: S.cat, promo: p.diskon ? S.promo : '', total: p.total };
+        var g = this; ambil(); var au = o.auth(), q = { titik: S.titik, jenis: S.jenis, metode: S.metode, penumpang: S.pen, catatan: S.cat, promo: p.diskon ? S.promo : '', total: p.total, kutipan: h.kutipan || '' };
         if (au) Object.assign(q, au); else q.perental = { nama: o.nama(), hp: o.hp() };
         V.busy(g, true, 'Mencari driver...');
         V.api('antarPesan', q).then(function (r) {
-          var t = S.titik[S.titik.length - 1]; V.lsSet('vt_antar', [{ id: r.pesanan.id, kunci: r.kunci }].concat(punya()).slice(0, 20)); V.lsSet('vt_antar_tmpt', [t].concat(V.lsGet('vt_antar_tmpt', []).filter(function (z) { return z.nama !== t.nama; })).slice(0, 5));
+          var t = S.titik[S.titik.length - 1]; V.lsSet('vt_antar', [{ id: r.pesanan.id, kunci: r.kunci }].concat(punya()).slice(0, 300)); S.garis[r.pesanan.id] = h.garis; V.lsSet('vt_antar_tmpt', [t].concat(V.lsGet('vt_antar_tmpt', []).filter(function (z) { return z.nama !== t.nama; })).slice(0, 5));
           S.r = r.pesanan; S.langkah = 'live'; S.promo = ''; draw(); gambar(true); window.scrollTo(0, 0); if (o.pesanBaru) o.pesanBaru();
         }).catch(function (e) { V.busy(g, false); err(e); });
       };
@@ -7790,7 +7922,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     /* --- langkah 3: perjalanan --- */
     function aksi(A, x) { return V.api('antarAksi', Object.assign({ aksi: A }, x, auth(S.r.id))).then(function (r) { S.r = r; if (hidup()) draw(); return r; }); }
     function vLive() {
-      var r = S.r, sig = JSON.stringify([r.status, r.driver, r.eta, r.bagikan, r.bintang, (r.chat || []).length, r.lok && r.lok.t]);
+      clearTimeout(tmr); var r = J.isi(S.r), sig = JSON.stringify([r.status, r.driver, r.eta, r.bagikan, r.bintang, (r.chat || []).length, r.lok && r.lok.t]);
       if (S.sig !== r.id + sig) { S.sig = r.id + sig; liveIsi(r); }
       if (['cari'].concat(BAWA).indexOf(r.status) < 0) return;
       var g = ++gen;
@@ -7802,7 +7934,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     function liveIsi(r) {
       var d = r.driver, h = '<div class="card stack"><div class="row between"><h2>' + ST[r.status][1] + '</h2><span class="oid muted">' + esc(r.id) + '</span></div>' + tahap(r.status);
       if (r.status === 'cari') h += '<div class="jcari"><i></i></div><div class="small muted">Pesanan ditawarkan ke driver yang paling cepat sampai, satu per satu. Biarkan halaman ini terbuka.</div>';
-      if (r.eta && r.status !== 'tiba') h += '<div class="jeta num"><b>' + r.eta.menit + ' menit</b><span class="small muted">' + km(r.eta.km) + ' lagi ke ' + (r.status === 'jalan' ? 'tujuan' : 'titik jemput') + '</span></div>';
+      if (r.eta && r.status !== 'tiba') h += '<div class="jeta num"><b>' + r.eta.menit + ' menit</b><span class="small muted">' + km(r.eta.km) + ' lagi ke ' + (r.status === 'jalan' ? 'tujuan' : 'titik jemput') + '</span></div>' + (r.jalur ? '<div class="xs muted">' + V.KREDIT + '</div>' : '');
       if (r.pin) h += '<div class="jpin"><span class="small">PIN jemput. Sebutkan saat sudah di dalam kendaraan.</span><b class="num">' + esc(r.pin) + '</b></div>';
       if (d) h += '<div class="row">' + muka(d.foto, d.nama) + '<div class="grow"><b>' + esc(d.nama) + '</b><div class="xs muted">' + bintang(d.bintang, d.ulasan_n) + '</div></div><div style="text-align:right"><b>' + esc(r.tnkb || '') + '</b><div class="xs muted">' + esc([r.kendaraan, r.warna].filter(Boolean).join(' · ')) + '</div></div></div>' + (BAWA.indexOf(r.status) >= 0 ? '<div class="xs muted">Cocokkan plat dan wajah driver sebelum naik.</div>' : '');
       if (r.alasan && (r.status === 'batal' || r.status === 'gagal')) h += '<div class="small">' + esc(r.alasan) + '</div>';
@@ -7832,8 +7964,8 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
         }).catch(function (e) { V.busy(b, false); err(e); });
       }
     };
-    function riwayat() { var L = S.d && S.d.riwayat || []; return L.length ? '<div class="sec-h"><h3>Perjalanan sebelumnya</h3></div>' + L.slice(0, 5).map(kartu).join('') : ''; }
-    function bindRiw() { bindKartu(isi, function (id) { return S.d.riwayat.filter(function (r) { return r.id === id; })[0]; }, function (r) { S.r = r; S.sig = ''; S.langkah = 'live'; draw(); gambar(true); window.scrollTo(0, 0); }); }
+    function riwayat() { var L = S.d && S.d.riwayat || []; return L.length ? '<div class="sec-h"><h3>Perjalanan sebelumnya</h3></div>' + L.slice(0, 5).map(kartu).join('') + '<button class="btn soft block" id="j-rw">Semua riwayat & rekap</button>' : ''; }
+    function bindRiw() { var rw = isi.querySelector('#j-rw'); if (rw) rw.onclick = function () { riwayatSheet({ sebagai: 'penumpang', auth: function () { return Object.assign({ pesanan: punya() }, o.auth() || {}); }, tutup: function () { if (hidup()) { peta = null; pasangPeta(); } } }); }; bindKartu(isi, function (id) { return S.d.riwayat.filter(function (r) { return r.id === id; })[0]; }, function (r) { S.r = r; S.sig = ''; S.langkah = 'live'; draw(); gambar(true); window.scrollTo(0, 0); }); }
     mulai(); pasangPeta();
     return { muat: mulai };
   }
@@ -7843,6 +7975,9 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   /* ================= DRIVER ================= o: { auth: {sopir_id,pin} } */
   function driver(box, o) {
     var S = { d: null, tab: 'order', sig: '' }, tmr, hit, gen = 0, peta = null, pkey = '';
+    var J = V.jalurBuat(function (id) { return V.api('antarJalur', Object.assign({ sebagai: 'driver', antar_id: id }, o.auth)); }, function () { if (hidup() && S.d && S.d.aktif) segar(); });
+    /* Perbarui waktu, pilihan jalur, dan peta tanpa menggambar ulang layar */
+    function segar() { var r = J.isi(S.d.aktif), et = box.querySelector('#jd-eta'); if (et && r.eta) et.textContent = r.eta.menit + ' menit · ' + km(r.eta.km); petaDriver(r); }
     function hidup() { return document.body.contains(box); }
     function terap(d) { if (!d) return; var baru = d.tawaran && (!S.d || !S.d.tawaran || S.d.tawaran.id !== d.tawaran.id); S.d = d; d.t0 = Date.now(); if (baru) { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); bunyi(); S.tab = 'order'; if (document.getElementById('sheet') && !d.aktif) V.closeSheet(); } }
     function muat() {
@@ -7853,8 +7988,8 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     function bunyi() { try { var A = new (window.AudioContext || window.webkitAudioContext)(), t = A.currentTime; [0, .25, .5].forEach(function (x) { var s = A.createOscillator(), v = A.createGain(); s.frequency.value = 880; s.connect(v); v.connect(A.destination); v.gain.setValueAtTime(.25, t + x); v.gain.exponentialRampToValueAtTime(.001, t + x + .2); s.start(t + x); s.stop(t + x + .2); }); setTimeout(function () { A.close(); }, 1200); } catch (e) { /* tanpa suara */ } }
     function aksi(A, x, g) { if (g) V.busy(g, true); gen++; return V.api('antarDriverAksi', Object.assign({ aksi: A }, x, o.auth)).then(function (d) { terap(d); if (hidup()) draw(); clearTimeout(tmr); tmr = setTimeout(putar, 3000); return d; }, function (e) { if (g) V.busy(g, false); err(e); muat(); throw e; }); }
     function draw() {
-      var d = S.d, sig = JSON.stringify([S.tab, Object.assign({}, d, { t0: 0, lok: 0, tawaran: d.tawaran && d.tawaran.id, aktif: d.aktif && Object.assign({}, d.aktif, { lok: 0, eta: 0, jalur: 0, alt: 0, pilih: 0, chat: (d.aktif.chat || []).length }) })]);
-      if (sig === S.sig) { var et = box.querySelector('#jd-eta'); if (et && d.aktif && d.aktif.eta) et.textContent = d.aktif.eta.menit + ' menit · ' + km(d.aktif.eta.km); if (d.aktif) petaDriver(d.aktif); return; }
+      var d = S.d, sig = JSON.stringify([S.tab, Object.assign({}, d, { t0: 0, lok: 0, tawaran: d.tawaran && d.tawaran.id, aktif: d.aktif && Object.assign({}, d.aktif, { lok: 0, eta: 0, jalur: 0, alt: 0, pilih: 0, rute: 0, chat: (d.aktif.chat || []).length }) })]);
+      if (sig === S.sig) { if (d.aktif) segar(); return; }
       S.sig = sig; clearInterval(hit); peta = null; pkey = '';
       box.innerHTML = d.tawaran ? vTawar(d.tawaran) : d.aktif ? vAktif(d.aktif) : vStatus(d) + chips([['order', 'Pendapatan'], ['riwayat', 'Perjalanan'], ['saldo', 'Saldo']], S.tab, 'data-jt') + '<div class="stack">' + ({ order: vPendapatan, riwayat: vRiwayat, saldo: vSaldo })[S.tab](d) + '</div>';
       box.querySelectorAll('[data-jt]').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.jt; draw(); }; });
@@ -7863,7 +7998,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     }
     function vTawar(t) {
       return '<div class="card stack jtawar"><div class="row between"><h2>Order masuk</h2><b class="num jdet" id="jt-s"></b></div><div class="jbar"><i id="jt-b"></i></div><div class="jeta num"><b>' + rp(t.terima) + '</b><span class="small muted">Anda terima' + (t.metode === 'qris' ? ', bayar QRIS' : ', bayar tunai') + '</span></div>' +
-        baris('Jarak ke titik jemput', t.jemput_km === undefined ? '-' : km(t.jemput_km) + (t.jemput_menit ? ' · ± ' + t.jemput_menit + ' menit' : '')) + baris('Jarak perjalanan', km(t.km) + ' · ± ' + t.menit + ' menit') + baris('Penumpang', t.penumpang + ' orang') + ruteTeks(t.titik) + (t.catatan ? '<div class="note small">' + esc(t.catatan) + '</div>' : '') +
+        baris('Jarak ke titik jemput', t.jemput_km === undefined ? '-' : '± ' + km(t.jemput_km)) + baris('Jarak perjalanan', km(t.km) + ' · ± ' + t.menit + ' menit') + baris('Penumpang', t.penumpang + ' orang') + ruteTeks(t.titik) + (t.catatan ? '<div class="note small">' + esc(t.catatan) + '</div>' : '') +
         '<button class="btn go block" data-jd="terima">Terima</button><button class="btn ghost block" data-jd="tolak">Lewati</button></div>';
     }
     function hitung(t) {
@@ -7879,15 +8014,16 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     }
     function petaDriver(r) {
       var lp = box.querySelector('#jd-j'), h = r.alt ? '<b class="small">Pilih jalur</b><div class="jjalur">' + r.alt.map(function (a, i) { return '<button data-jl="' + i + '" aria-pressed="' + (i === r.pilih) + '"><b>' + Math.round(a.menit) + ' menit</b><span>' + km(a.km) + '</span>' + (i ? '' : '<em>Tercepat</em>') + '</button>'; }).join('') + '</div>' : '';
-      if (lp && lp.__h !== h) { lp.__h = h; lp.innerHTML = h; lp.querySelectorAll('[data-jl]').forEach(function (b) { b.onclick = function () { aksi('jalur', { antar_id: r.id, i: Number(b.dataset.jl) }).catch(function () { }); }; }); }
+      if (r.jalur) h += '<div class="xs muted">' + V.KREDIT + '</div>';
+      if (lp && lp.__h !== h) { lp.__h = h; lp.innerHTML = h; lp.querySelectorAll('[data-jl]').forEach(function (b) { b.onclick = function () { J.pilih(r.id, Number(b.dataset.jl)); }; }); }
       if (!peta) return; var lok = r.lok || S.d.lok, T = titikPeta(r.titik, true), k = [r.id, r.status, r.pilih, r.alt ? r.alt.length : 0, !!r.jalur, !!lok].join('|'), g = garisAktif(r);
       if (lok) T.push({ i: -1, lat: lok.lat, lng: lok.lng, mobil: r.jenis === 'motor' ? '🛵' : '🚗', teks: platMenit(r) });
       if (r.alt && r.jalur) g = r.alt.filter(function (a, i) { return i !== r.pilih; }).map(function (a) { return { garis: a.garis, gaya: 'redup' }; }).concat({ garis: r.jalur, gaya: 'utama' });
       peta.gambar(T, k !== pkey, g); pkey = k;
     }
     function bindAktif(r) {
-      var pe = box.querySelector('#jd-p'); V.rutePeta(pe, { pusat: [r.titik[0].lat, r.titik[0].lng], zoom: 14, klik: function () { }, geser: function () { }, pindah: function () { } }).then(function (m) { if (!document.body.contains(pe)) return; peta = m; if (S.d.aktif) petaDriver(S.d.aktif); }).catch(function (e) { if (document.body.contains(pe)) pe.innerHTML = '<div class="empty small" style="padding:30px 12px">' + esc(e.message) + ' Pakai tombol Navigasi.</div>'; });
-      petaDriver(r);
+      var pe = box.querySelector('#jd-p'); V.rutePeta(pe, { pusat: [r.titik[0].lat, r.titik[0].lng], zoom: 14, klik: function () { }, geser: function () { }, pindah: function () { } }).then(function (m) { if (!document.body.contains(pe)) return; peta = m; if (S.d.aktif) segar(); }).catch(function (e) { if (document.body.contains(pe)) pe.innerHTML = '<div class="empty small" style="padding:30px 12px">' + esc(e.message) + ' Pakai tombol Navigasi.</div>'; });
+      segar();
       geser(box.querySelector('#jd-g'), { menuju: 'Geser: sudah sampai', tiba: 'Geser: mulai perjalanan', jalan: 'Geser: selesai & sudah dibayar' }[r.status], function (ulang) {
         var p = box.querySelector('#jd-pin'); aksi({ menuju: 'tiba', tiba: 'mulai', jalan: 'selesai' }[r.status], { antar_id: r.id, pin_jemput: p ? p.value : '' }).then(function () { if (r.status === 'jalan') V.toast('Perjalanan selesai. ' + rp(r.terima) + ' untuk Anda.'); }, ulang);
       });
@@ -7905,13 +8041,14 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
         '<div class="card stack"><b class="small">Pendapatan bersih 7 hari</b><div class="jhari">' + L.map(function (h) { return '<div title="' + esc(V.tgl(h.tgl)) + ': ' + rp(h.rp) + '"><span class="num">' + (h.rp ? Math.round(h.rp / 1000) + ' rb' : '') + '</span><i style="height:' + Math.max(3, h.rp / mx * 84) + 'px"></i><small>' + esc(new Date(h.tgl + 'T12:00:00').toLocaleDateString('id-ID', { weekday: 'short' })) + '</small></div>'; }).join('') + '</div></div>' +
         (s ? '<div class="card stack">' + baris(s.nama + ' belum dibayar', rp(s.sisa)) + (s.sisa ? '<div class="small muted">' + (hi >= s.sisa ? 'Pendapatan hari ini sudah cukup menutupnya.' : 'Kurang ' + rp(s.sisa - hi) + ' lagi dari pendapatan hari ini.') + '</div>' : '') + '</div>' : '');
     }
-    function vRiwayat(d) { return d.perjalanan.map(function (r) { return '<div class="card stack" style="gap:6px"><div class="row between"><b class="num">' + rp(r.terima) + '</b><span class="xs muted">' + esc(V.waktu(r.selesai_waktu)) + '</span></div><div class="small">' + esc(r.titik[0] ? r.titik[0].nama + ' → ' + r.titik[r.titik.length - 1].nama : r.id) + '</div><div class="xs muted">' + km(r.km) + ' · ' + (r.metode === 'qris' ? 'QRIS' : 'tunai') + ' · fee ' + rp(r.fee) + (r.bintang ? ' · ★ ' + r.bintang : '') + '</div></div>'; }).join('') || '<div class="empty"><b>Belum ada perjalanan</b></div>'; }
+    function vRiwayat(d) { return '<button class="btn soft block" data-jd="semua">Semua riwayat & rekap</button>' + d.perjalanan.map(function (r) { return '<div class="card stack" style="gap:6px"><div class="row between"><b class="num">' + rp(r.terima) + '</b><span class="xs muted">' + esc(V.waktu(r.selesai_waktu)) + '</span></div><div class="small">' + esc(r.titik[0] ? r.titik[0].nama + ' → ' + r.titik[r.titik.length - 1].nama : r.id) + '</div><div class="xs muted">' + km(r.km) + ' · ' + (r.metode === 'qris' ? 'QRIS' : 'tunai') + ' · fee ' + rp(r.fee) + (r.bintang ? ' · ★ ' + r.bintang : '') + '</div></div>'; }).join('') || '<div class="empty"><b>Belum ada perjalanan</b></div>'; }
     function vSaldo(d) {
       return '<div class="card stack"><div class="row between"><div><div class="xs muted">Saldo untuk fee</div><b class="num" style="font-size:22px">' + rp(d.saldo) + '</b></div><button class="btn" data-jd="isi">Isi saldo</button></div><div class="xs muted">Penumpang membayar langsung ke Anda. Fee ' + d.fee_persen + '% dipotong dari saldo ini. Saldo minimal ' + rp(d.saldo_min) + '.</div></div>' +
         (d.mutasi.map(function (m) { return '<div class="card row between"><div class="grow"><b class="small">' + esc(m.ket) + '</b><div class="xs muted">' + esc(V.waktu(m.waktu)) + '</div></div><div style="text-align:right"><b class="num" style="color:' + (m.delta < 0 ? 'var(--red)' : 'var(--g700)') + '">' + dgn(m.delta) + '</b>' + (m.status === 'ok' ? '' : '<br>' + tag(MS, m.status)) + '</div></div>'; }).join('') || '<div class="empty"><b>Belum ada mutasi</b></div>');
     }
     var DO = {
       terima: function (b) { aksi('terima', { antar_id: S.d.tawaran.id }, b).catch(function () { }); }, tolak: function (b) { aksi('tolak', { antar_id: S.d.tawaran.id }, b).catch(function () { }); },
+      semua: function () { riwayatSheet({ sebagai: 'driver', auth: function () { return o.auth; } }); },
       siap: function (b) { var f = function () { aksi('siap', {}, b).catch(function () { }); }; if (V.lsGet('vt_antar_setuju', '') === 'ya') return f(); V.confirm('Penumpang akan melihat nama, foto, plat, dan lokasi Anda selama perjalanan. Lanjutkan?', 'Setuju & siap').then(function (y) { if (y) { V.lsSet('vt_antar_setuju', 'ya'); f(); } }); },
       istirahat: function (b) { aksi('istirahat', {}, b).catch(function () { }); },
       foto: function () { V.pickPhotos(1, 'selfie').then(function (l) { if (l[0]) aksi('foto', { foto: l[0] }).then(function () { V.toast('Foto tersimpan.'); }).catch(function () { }); }); },
@@ -7963,7 +8100,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
       ringkas: function (d) {
         var r = d.ringkas; return (d.buka ? '' : '<div class="note warn"><b>Minta Antar masih tertutup.</b> Buka lewat Atur, bagian Layanan aktif, setelah izin angkutan terbit.</div>') + '<div class="tiles">' + tile(r.jalan, 'Sedang berjalan', 'hot') + tile(r.siap, 'Driver siap') + tile(r.hari + ' · ' + rp(r.hari_rp), 'Selesai hari ini') + tile(r.bulan + ' · ' + rp(r.bulan_rp), 'Selesai bulan ini') + tile(rp(r.bulan_fee - r.bulan_diskon), 'Margin bulan ini') + tile(rp(r.bulan_diskon), 'Biaya promo bulan ini') + tile(r.batal, 'Batal bulan ini') + tile(r.gagal, 'Tanpa driver bulan ini', r.gagal ? 'alert' : '') + '</div>' + d.darurat.filter(function (x) { return x.status === 'buka'; }).map(dr).join('');
       },
-      jalan: function (d) { var L = d.perjalanan; return chips([['', 'Semua'], ['cari', 'Mencari'], ['jalan', 'Dalam perjalanan'], ['selesai', 'Selesai'], ['batal', 'Batal'], ['gagal', 'Tanpa driver']], S.f, 'data-af2') + (L.filter(function (r) { return !S.f || r.status === S.f || (S.f === 'jalan' && BAWA.indexOf(r.status) >= 0); }).slice(0, 80).map(pj).join('') || '<div class="empty"><b>Belum ada perjalanan</b></div>'); },
+      jalan: function (d) { var L = d.perjalanan; return '<button class="btn soft block" data-do="semua">Riwayat semua bulan & peta jejak</button>' + chips([['', 'Semua'], ['cari', 'Mencari'], ['jalan', 'Dalam perjalanan'], ['selesai', 'Selesai'], ['batal', 'Batal'], ['gagal', 'Tanpa driver']], S.f, 'data-af2') + (L.filter(function (r) { return !S.f || r.status === S.f || (S.f === 'jalan' && BAWA.indexOf(r.status) >= 0); }).slice(0, 80).map(pj).join('') || '<div class="empty"><b>Belum ada perjalanan</b></div>'); },
       driver: function (d) { return d.driver.map(function (x) { return '<div class="card stack"><div class="row between"><b>' + esc(x.nama) + ' <span class="oid">' + esc(x.id) + '</span></b><span class="tag ' + (x.blok ? 'no' : x.siap && !x.halang ? '' : 'wait') + '">' + (x.blok ? 'Dihentikan' : x.siap && !x.halang ? 'Siap' : 'Tidak aktif') + '</span></div><div class="small">' + (x.unit ? esc(x.unit) : 'Tidak sedang shift') + ' · ' + bintang(x.bintang, x.ulasan_n) + ' · ' + x.trip + ' perjalanan</div>' + baris('Saldo', rp(x.saldo)) + (x.halang && !x.blok ? '<div class="xs muted">' + esc(x.halang) + '</div>' : '') + '<div class="row-btn">' + tb('saldo', x.id, 'Ubah saldo') + tb('blok', x.id, x.blok ? 'Buka akses' : 'Hentikan akses', x.blok ? 'soft' : 'warn') + '</div></div>'; }).join('') || '<div class="empty"><b>Belum ada driver aktif</b></div>'; },
       saldo: function (d) { return d.saldo.map(function (m) { return '<div class="card stack" style="gap:6px"><div class="row between"><b>' + esc(m.nama) + '</b><b class="num">' + dgn(m.delta) + '</b></div><div class="row between"><span class="xs muted">' + esc(m.ket) + ' · ' + esc(V.waktu(m.waktu)) + (m.metode ? ' · ' + esc(m.metode) : '') + '</span>' + tag(MS, m.status) + '</div>' + (m.bukti ? '<button data-gal="' + esc(m.bukti) + '" style="border:0;padding:0;background:none;align-self:flex-start" aria-label="Lihat bukti"><img src="' + esc(V.imgUrl(m.bukti)) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px"></button>' : '') + (m.status === 'menunggu' ? '<div class="row-btn">' + tb('sok', m.id, 'Dana masuk, terima', '') + tb('stolak', m.id, 'Tolak', 'warn') + '</div>' : '') + '</div>'; }).join('') || '<div class="empty"><b>Belum ada mutasi saldo</b></div>'; },
       darurat: function (d) { return d.darurat.map(dr).join('') || '<div class="empty"><b>Tidak ada laporan darurat</b></div>'; },
@@ -7985,6 +8122,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     function dr(x) { return '<div class="card stack" style="' + (x.status === 'buka' ? 'border:2px solid var(--red)' : '') + '"><div class="row between"><b>' + (x.oleh === 'driver' ? 'Driver' : 'Penumpang') + ' butuh bantuan</b><span class="tag ' + (x.status === 'buka' ? 'no' : '') + '">' + (x.status === 'buka' ? 'Perlu ditangani' : 'Selesai') + '</span></div><div class="xs muted">' + esc(V.waktu(x.waktu)) + ' · ' + esc(x.antar_id) + '</div>' + (x.lat ? '<a class="btn sm ghost" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + x.lat + ',' + x.lng + '">Lihat lokasi</a>' : '') + (x.catatan ? '<div class="small">' + esc(x.catatan) + '</div>' : '') + (x.status === 'buka' ? (x.perjalanan ? pj(x.perjalanan) : '') + tb('dselesai', x.id, 'Tandai selesai ditangani', 'soft') : '') + '</div>'; }
     function tanya(j, l, t, A, id, kunci, tetap) { V.sheet('<h2>' + j + '</h2><label class="f">' + l + '<textarea id="tq" maxlength="300"></textarea></label><button class="btn block" id="tq-go">' + t + '</button>', function (el) { el.querySelector('#tq-go').onclick = function () { var x = Object.assign({}, tetap); x[kunci] = val(el, 'tq').trim(); if (!x[kunci]) return V.toast('Isi dulu.', true); jalankan(this, A, id, x); }; }); }
     var DO = {
+      semua: function () { riwayatSheet({ sebagai: 'admin', auth: function () { return { pin: o.pin }; } }); },
       batal: function (id) { tanya('Batalkan perjalanan', 'Alasan', 'Batalkan', 'batal', id, 'alasan'); },
       selesaikan: function (id, b) { V.confirm('Selesaikan perjalanan ini? Fee dipotong dari saldo driver.', 'Selesaikan').then(function (y) { if (y) jalankan(b, 'selesaikan', id); }); },
       saldo: function (id) { V.sheet('<h2>Ubah saldo driver</h2>' + f('Jumlah (Rp)', 'us-j', '', 'type="number" inputmode="numeric"', 'pakai minus untuk mengurangi') + f('Keterangan', 'us-k', '', 'maxlength="120"') + '<button class="btn block" id="us-go">Simpan</button>', function (el) { el.querySelector('#us-go').onclick = function () { jalankan(this, 'saldo_ubah', id, { jumlah: val(el, 'us-j'), ket: val(el, 'us-k') }); }; }); },
@@ -8008,7 +8146,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     };
     box.innerHTML = '<div class="empty"><b>Memuat...</b></div>'; muat().then(ulang);
   }
-  window.VRJ = { panel: panel, driver: driver, admin: admin, kartu: kartu, bindKartu: bindKartu };
+  window.VRJ = { panel: panel, driver: driver, admin: admin, riwayat: riwayatSheet, kartu: kartu, bindKartu: bindKartu };
 })();
 
 </script>
@@ -8694,22 +8832,25 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   function startLive(elId) {
     var el = document.getElementById(elId); if (!el) return;
     stopLive();
-    var my = { el: el, map: null, items: [] }; S.live = my;
+    var my = { el: el, map: null, items: [], jejak: V.jejakBuat() }; S.live = my;
+    my.jalur = V.jalurBuat(function (id) { return V.api('antarJalur', { sebagai: 'admin', pin: S.pin, antar_id: id }); }, function () { if (S.live === my) gambarLive(my); });
     V.liveMap(el).then(function (m) { if (S.live !== my) return; my.map = m; tarikLive(); }).catch(function (e) { el.innerHTML = '<div class="empty"><b>Peta tidak tersedia</b>' + esc(e.message) + '</div>'; });
     my.timer = setInterval(function () { if (document.visibilityState === 'visible') tarikLive(); }, 10000);
   }
   function stopLive() { if (S.live && S.live.timer) clearInterval(S.live.timer); S.live = null; }
   function tarikLive() {
     var my = S.live; if (!my) return;
-    V.api('lokasiLive', { pin: S.pin, trail: S.lvSel || '', rapi: S.lvSel ? 1 : '' }).then(function (r) {
+    V.api('lokasiLive', { pin: S.pin, trail: S.lvSel || '', rapi: my.jejak.minta(S.lvSel || '') }).then(function (r) {
       if (S.live !== my) return;
-      my.items = r.aktif;
-      if (my.map) { my.map.set(r.aktif); if (S.lvSel) { my.map.trail(r.trail || []); if (!my.focused) { my.focused = 1; my.map.focus(S.lvSel); } } }
+      my.items = r.aktif; my.trail = S.lvSel ? my.jejak.isi(r) : []; my.rapi = my.trail !== r.trail && S.lvSel;
+      gambarLive(my);
+      if (my.map) { if (S.lvSel) { if (!my.focused) { my.focused = 1; my.map.focus(S.lvSel); } } }
       var box = document.getElementById('lv-list'); if (box) box.innerHTML = liveList(r.aktif);
-      var n = document.getElementById('lv-n'); if (n) n.textContent = r.aktif.filter(function (x) { return x.lok; }).length + ' dari ' + r.aktif.length + ' unit mengirim lokasi';
+      var n = document.getElementById('lv-n'); if (n) n.textContent = r.aktif.filter(function (x) { return x.lok; }).length + ' dari ' + r.aktif.length + ' unit mengirim lokasi' + (my.kredit ? ' · ' + V.KREDIT : '');
       bindLiveList();
     }).catch(function () { /* coba lagi 10 detik */ });
   }
+  function gambarLive(my) { my.kredit = my.jalur.peta(my.items) || my.rapi; if (!my.map) return; my.map.set(my.items); if (S.lvSel) my.map.trail(my.trail || []); }
   function liveList(items) {
     if (!items.length) return '<div class="empty"><b>Tidak ada unit yang sedang beroperasi</b>Unit tampil di sini saat booking berstatus berjalan (atau lunas dengan driver), dan saat driver armada online memulai shift.</div>';
     return items.map(function (it) {
