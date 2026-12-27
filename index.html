@@ -500,11 +500,14 @@ body.ro .adm { display: none !important; }
 .evdots i.on { width: 20px; border-radius: 4px; background: var(--g500); }
 /* Minta Antar */
 .antmap { height: clamp(300px, 50vh, 480px); background: var(--g50); }
-.antkotak { padding: 0; overflow: hidden; }
-.antpanel { position: relative; z-index: 2; margin-top: -34px; }
+.antkotak { flex: none; padding: 0; overflow: hidden; position: relative; z-index: 0; isolation: isolate; } /* lapisan peta (z-index sampai 1000) terkurung di kotaknya, tidak menimpa panel */
+.antmap { position: relative; z-index: 0; }
+.antpanel { position: relative; z-index: 2; margin-top: -40px; }
 .antpanel > .card:first-child { border-radius: 24px 24px 18px 18px; box-shadow: 0 -6px 22px rgba(11, 61, 42, .16); }
 .antkotak[hidden] + .antpanel { margin-top: 0; }
-.antkotak .leaflet-bottom, .antkotak .gm-style > div:last-child { margin-bottom: 26px; }
+.antkotak.timpa .leaflet-bottom { margin-bottom: 32px; } /* sumber peta tetap terbaca di atas panel */
+.antkotak.timpa .gmdiv { height: calc(100% - 32px) !important; }
+.jjarak { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; } .jjarak b { font-size: 22px; line-height: 1.2; }
 .antlab { position: absolute; left: 20px; top: -34px; background: #fff; color: #0f2a1e; border-radius: 8px; padding: 3px 8px; font: 800 11.5px var(--f-body); white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
 .jtahap { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; } .jtahap li { border-top: 5px solid var(--line); border-radius: 3px; padding-top: 5px; font: 600 11.5px var(--f-body); color: var(--muted); } .jtahap li.on { border-color: var(--g500); } .jtahap li[aria-current] { color: var(--g700); font-weight: 800; }
 .jjalur { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; } .jjalur button { border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 9px 6px; min-height: 48px; font: 600 12.5px var(--f-body); cursor: pointer; } .jjalur b, .jjalur span, .jjalur em { display: block; } .jjalur b { font-size: 15px; } .jjalur em { font: 800 11px var(--f-body); color: var(--g700); } .jjalur button[aria-pressed="true"] { border-color: var(--g500); background: var(--g50); }
@@ -5723,7 +5726,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     return gmMuat().then(function (G) {
       if (GM.bersih) { GM.bersih(); GM.bersih = null; }
       if (!GM.map) {
-        GM.div = document.createElement('div'); GM.div.style.cssText = 'width:100%;height:100%'; el.innerHTML = ''; el.appendChild(GM.div);
+        GM.div = document.createElement('div'); GM.div.className = 'gmdiv'; GM.div.style.cssText = 'width:100%;height:100%'; el.innerHTML = ''; el.appendChild(GM.div);
         GM.map = new G.Map(GM.div, { center: { lat: -7.98, lng: 112.63 }, zoom: 11, mapTypeControl: true, mapTypeControlOptions: { mapTypeIds: ['roadmap', 'hybrid'] }, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'greedy' });
         var tr = new G.TrafficLayer(), b = document.createElement('button'), on = lsGet('vt_macet', false) === true;
         b.type = 'button'; b.className = 'gm-macet';
@@ -5782,11 +5785,13 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
   function mobilHtml(t) { return '<div class="jmobil' + (t.jauh ? ' jauh' : '') + '"><span>' + t.mobil + '</span>' + (t.teks ? '<b>' + esc(t.teks) + '</b>' : '') + '</div>'; }
   /* gambar(T, pusat, garis): T berisi titik {i,lat,lng,warna,teks,tetap} atau kendaraan {lat,lng,mobil,teks}; garis = titik rute jalan [[lat,lng],...] atau daftar lapisan [{garis,gaya}] */
   /* Peta rute (Minta Antar): titik bisa diketuk & digeser. o: { pusat:[lat,lng], zoom, klik(lat,lng), geser(i,lat,lng), pindah(pusat,zoom) } */
+  /* Ruang di tepi peta saat memusatkan rute: label titik di kanan, tombol zoom di kiri, dan panel yang menimpa bagian bawah */
+  function ruangPeta(el) { var k = el.closest && el.closest('.antkotak'); return { atas: 56, kiri: 52, kanan: 84, bawah: k && k.classList.contains('timpa') ? 70 : 44 }; }
   function rutePeta(el, o) {
     var inti = null, akhir = null, pakai = { gambar: function (T, pusat, garis) { akhir = [T, pusat, garis]; if (inti) inti(T, pusat, garis); } };
     function osm() {
       return leaflet().then(function (L) {
-        el.innerHTML = ''; var marks = [], garis = [], map = L.map(el, { zoomControl: true, maxZoom: 19 }).setView(o.pusat, o.zoom);
+        el.innerHTML = ''; var marks = [], garis = [], muat = null, map = L.map(el, { zoomControl: true, maxZoom: 19 }).setView(o.pusat, o.zoom);
         petaDasar(L, map);
         map.on('click', function (e) { o.klik(e.latlng.lat, e.latlng.lng); }); map.on('moveend', function () { var c = map.getCenter(); o.pindah([c.lat, c.lng], map.getZoom()); });
         inti = function (T, pusat, jalur) {
@@ -5798,10 +5803,14 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
             m.on('dragend', function () { var ll = m.getLatLng(); o.geser(t.i, ll.lat, ll.lng); }); marks.push(m); return [t.lat, t.lng];
           });
           if (pts.length > 1) lapisGaris(jalur, pts).forEach(function (x) { garis = garis.concat(garisLeaflet(L, map, x)); });
-          pts = pts.concat(dekat);
-          if (pusat !== false && pts.length) { if (pts.length === 1) map.setView(pts[0], 15); else map.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 15 }); }
+          pts = pts.concat(dekat); if (pusat === false || !pts.length) return;
+          if (pts.length > 1) lapisGaris(jalur, pts).forEach(function (x) { if (x.gaya !== 'taksir') pts = pts.concat(x.garis); });
+          muat = function () { var r = ruangPeta(el); map.invalidateSize({ pan: false }); if (pts.length === 1) map.setView(pts[0], 15, { animate: false }); else map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [r.kiri, r.atas], paddingBottomRight: [r.kanan, r.bawah], maxZoom: 16, animate: false }); };
+          muat();
         };
-        if (akhir) inti(akhir[0], akhir[1], akhir[2]); setTimeout(function () { map.invalidateSize(); }, 350); return pakai;
+        map.on('mousedown touchstart dragstart', function () { muat = null; }); if (map.getContainer().addEventListener) el.addEventListener('touchstart', function () { muat = null; }, { passive: true });
+        /* Ukuran layar baru pasti setelah halaman selesai disusun: pusatkan sekali lagi bila peta belum disentuh */
+        if (akhir) inti(akhir[0], akhir[1], akhir[2]); setTimeout(function () { if (!document.body.contains(el)) return; if (muat) muat(); else map.invalidateSize(); }, 350); return pakai;
       });
     }
     return gmPasang(el, function () { inti = null; if (document.body.contains(el)) osm().catch(function () { }); }).then(function (G) {
@@ -5818,7 +5827,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
           if (t.label) { var lb = new GmPin(map, p, function () { }); lb.isi(p, '<div class="antlab">' + esc(t.label) + '</div>'); marks.push(lb); } return p;
         });
         if (P.length > 1) lapisGaris(jalur, P).forEach(function (x) { garis = garis.concat(garisGoogle(G, map, x)); });
-        if (pusat !== false && P.length) { if (P.length + ada === 1) { map.setCenter(P[0]); map.setZoom(15); } else map.fitBounds(B, 36); }
+        if (pusat !== false && P.length) { if (P.length + ada === 1) { map.setCenter(P[0]); map.setZoom(15); } else { lapisGaris(jalur, P).forEach(function (x) { if (x.gaya !== 'taksir') x.garis.forEach(function (q) { B.extend({ lat: q[0], lng: q[1] }); }); }); var r = ruangPeta(el); map.fitBounds(B, { top: r.atas, left: r.kiri, right: r.kanan, bottom: r.bawah - 20 }); } }
       };
       if (akhir) inti(akhir[0], akhir[1], akhir[2]); return pakai;
     }, osm);
@@ -7827,7 +7836,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     function hidup() { return document.body.contains(box); }
     function punya() { return V.lsGet('vt_antar', []); }
     function auth(id) { var z = punya().filter(function (x) { return x.id === id; })[0]; return z ? { antar_id: id, kunci: z.kunci } : Object.assign({ antar_id: id }, o.auth() || {}); }
-    box.innerHTML = '<div class="card antkotak"><div id="jp" class="antmap"><div class="empty small" style="padding:40px 12px">Memuat peta...</div></div></div><div id="ji" class="stack antpanel"></div>';
+    box.innerHTML = '<div class="card antkotak timpa"><div id="jp" class="antmap"><div class="empty small" style="padding:40px 12px">Memuat peta...</div></div></div><div id="ji" class="stack antpanel"></div>';
     var isi = box.querySelector('#ji');
     function beranda(p) { return V.api('antarBeranda', Object.assign({ pesanan: punya(), lat: p && p.lat, lng: p && p.lng }, o.auth() || {})).then(function (d) { S.d = d; return d; }); }
     function mulai() {
@@ -7898,7 +7907,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     /* --- langkah 2: harga --- */
     function vPilih() {
       var h = S.harga, a = o.auth(), p = h.pilihan.filter(function (x) { return x.jenis === S.jenis; })[0];
-      isi.innerHTML = '<div class="card stack"><div class="row between"><b>' + (h.asli ? '' : '± ') + km(h.km) + ' · ± ' + h.menit + ' menit</b><button class="linkbtn small" id="j-ubah">Ubah rute</button></div>' + (h.asli ? h.km_rute > h.km ? '<div class="xs muted">Driver lewat jalur tercepat ' + km(h.km_rute) + '. Harga memakai jalur terdekat ' + km(h.km) + '.</div>' : '' : '<div class="xs muted">Jarak perkiraan dari garis lurus antar titik.</div>') + (h.asli ? '<div class="xs muted">' + V.KREDIT + '</div>' : '') + ruteTeks(S.titik) + '</div>' +
+      isi.innerHTML = '<div class="card stack"><div class="row between" style="align-items:baseline"><div class="jjarak num"><b>' + (h.asli ? '' : '± ') + km(h.km) + '</b><span class="small muted">± ' + h.menit + ' menit</span></div><button class="linkbtn small" id="j-ubah">Ubah rute</button></div>' + (h.asli ? h.km_rute > h.km ? '<div class="xs muted">Driver lewat jalur tercepat ' + km(h.km_rute) + '. Harga memakai jalur terdekat ' + km(h.km) + '.</div>' : '' : '<div class="xs muted">Jarak perkiraan dari garis lurus antar titik.</div>') + ruteTeks(S.titik) + (h.asli ? '<div class="xs muted">' + V.KREDIT + '</div>' : '') + '</div>' +
         '<div class="card stack"><b class="small">Pilih kendaraan</b>' + h.pilihan.map(function (x) { return '<button class="jpil" data-jj="' + x.jenis + '" aria-pressed="' + (x.jenis === S.jenis) + '"><span class="em">' + (x.jenis === 'motor' ? '🛵' : x.jenis === 'mobil9' ? '🚐' : '🚗') + '</span><span class="grow"><b>' + esc(x.label) + '</b><span class="xs muted">maks. ' + x.kapasitas + ' penumpang</span></span><span class="num" style="text-align:right"><b>' + rp(x.total) + '</b>' + (x.diskon ? '<s class="xs muted">' + rp(x.harga) + '</s>' : '') + '</span></button>'; }).join('') + (p.promo_ket ? '<div class="xs muted">' + esc(p.promo_ket) + '</div>' : '') + '</div>' +
         '<div class="card stack"><div class="row" style="gap:10px;align-items:flex-end"><label class="f grow">Kode promo<input id="j-pr" maxlength="20" value="' + esc(S.promo) + '" autocapitalize="characters" autocomplete="off"></label><button class="btn soft" id="j-pgo">Pakai</button></div><b class="small">Bayar ke driver</b>' + chips([['tunai', 'Tunai'], ['qris', 'QRIS']], S.metode, 'data-jm') +
         '<label class="f">Jumlah penumpang<input id="j-pen" type="number" inputmode="numeric" min="1" max="' + p.kapasitas + '" value="' + Math.min(S.pen, p.kapasitas) + '"></label>' + (a ? '' : '<div class="grid"><label class="f">Nama<input id="j-nm" maxlength="80" value="' + esc(o.nama()) + '"></label><label class="f">No. WhatsApp<input id="j-hp" type="tel" inputmode="tel" value="' + esc(o.hp()) + '"></label></div>') +
@@ -8006,7 +8015,7 @@ if (typeof module !== 'undefined') module.exports = { vrWilayah: vrWilayah, vrPr
     }
     function vAktif(r) {
       var ke = r.status === 'jalan' ? r.titik[r.titik.length - 1] : r.titik[0];
-      return '<div class="card antkotak"><div id="jd-p" class="antmap"><div class="empty small" style="padding:40px 12px">Memuat peta...</div></div></div><div class="stack antpanel"><div class="card stack"><div class="row between"><h2>' + ({ menuju: 'Jemput penumpang', tiba: 'Menunggu penumpang', jalan: 'Antar ke tujuan' })[r.status] + '</h2><span class="oid muted">' + esc(r.id) + '</span></div><div class="row between"><b>' + esc(r.nama) + '</b><span class="small muted">' + r.penumpang + ' penumpang</span></div>' +
+      return '<div class="card antkotak timpa"><div id="jd-p" class="antmap"><div class="empty small" style="padding:40px 12px">Memuat peta...</div></div></div><div class="stack antpanel"><div class="card stack"><div class="row between"><h2>' + ({ menuju: 'Jemput penumpang', tiba: 'Menunggu penumpang', jalan: 'Antar ke tujuan' })[r.status] + '</h2><span class="oid muted">' + esc(r.id) + '</span></div><div class="row between"><b>' + esc(r.nama) + '</b><span class="small muted">' + r.penumpang + ' penumpang</span></div>' +
         (r.status !== 'tiba' ? '<div class="jeta num"><b id="jd-eta">' + (r.eta ? r.eta.menit + ' menit · ' + km(r.eta.km) : '-') + '</b></div>' : '') + '<div id="jd-j"></div>' + ruteTeks(r.titik) + (r.catatan ? '<div class="note small">' + esc(r.catatan) + '</div>' : '') +
         '<div class="row-btn"><a class="btn sm" href="' + navUrl(ke) + '" target="_blank" rel="noopener">' + ic('route') + ' Navigasi</a><button class="btn sm soft" data-jd="chat">' + ic('send') + ' Chat' + (r.chat && r.chat.length ? ' (' + r.chat.length + ')' : '') + '</button><button class="btn sm warn" data-jd="darurat">' + ic('shield') + ' Darurat</button></div></div>' +
         '<div class="card stack">' + baris(r.metode === 'qris' ? 'Penumpang bayar QRIS' : 'Tagih tunai ke penumpang', rp(r.total)) + (r.diskon ? baris('Promo ditanggung Vast Travel, masuk saldo', rp(r.diskon)) : '') + baris('Fee dipotong dari saldo', rp(r.fee)) + baris('Bersih untuk Anda', rp(r.terima)) + (r.metode === 'qris' && !S.d.qris ? '<div class="note warn small">QRIS Anda belum diunggah. Tunjukkan QRIS Anda langsung ke penumpang.</div>' : '') + '</div>' +
